@@ -1,0 +1,66 @@
+name: dinkytags-test
+
+# Persistent local test/dev stack for plg_system_dinkytags.
+# Routed by the shared Traefik proxy at http://dinkytags.localhost/
+# (join dev-proxy network + labels; no host ports published).
+#
+# The plugin source is mounted read-only under /repo and symlinked into
+# plugins/system/dinkytags/ by setup.sh, so edits in the working tree are
+# live in the container (PHP opcache revalidates within ~2s). Only manifest
+# (dinkytags.xml) changes need a re-discover — see README.md.
+
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpw
+      MARIADB_DATABASE: joomla
+      MARIADB_USER: joomla
+      MARIADB_PASSWORD: joomlapw
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - db-data:/var/lib/mysql
+    networks: [internal]
+
+  joomla:
+    image: joomla:5-apache
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      JOOMLA_DB_HOST: db
+      JOOMLA_DB_USER: joomla
+      JOOMLA_DB_PASSWORD: joomlapw
+      JOOMLA_DB_NAME: joomla
+    volumes:
+      - html-data:/var/www/html
+      - ../dinkytags.xml:/repo/dinkytags.xml:ro
+      - ../services:/repo/services:ro
+      - ../src:/repo/src:ro
+      - ../language:/repo/language:ro
+      # for .docker/test.sh — run the unit suite on the container's PHP
+      - ../tests:/repo/tests:ro
+      - ../vendor:/repo/vendor:ro
+      - ../phpunit.xml.dist:/repo/phpunit.xml.dist:ro
+    networks: [internal, dev-proxy]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=dev-proxy"
+      - "traefik.http.routers.dinkytags.rule=Host(`dinkytags.localhost`)"
+      - "traefik.http.routers.dinkytags.entrypoints=web"
+      - "traefik.http.services.dinkytags.loadbalancer.server.port=80"
+
+volumes:
+  db-data:
+  html-data:
+
+networks:
+  internal:
+  dev-proxy:
+    external: true

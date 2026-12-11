@@ -78,7 +78,8 @@ J 'rm -f /var/www/html/administrator/cache/autoload_psr4.php'
 echo "Loading article and tag fixtures..."
 "${COMPOSE[@]}" exec -T db sh -c 'mariadb -ujoomla -pjoomlapw joomla' \
     < tests/Integration/fixtures.sql
-J 'cd /var/www/html && php cli/joomla.php cache:clean all -n >/dev/null 2>&1 || true'
+# No argument: any argument means "expired entries only".
+J 'cd /var/www/html && php cli/joomla.php cache:clean -n'
 
 echo "Waiting for the frontend..."
 deadline=$((SECONDS + TIMEOUT))
