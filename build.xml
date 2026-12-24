@@ -26,6 +26,7 @@
                 <exclude name=".*/**"/>
                 <exclude name="build.xml"/>
                 <exclude name="CHANGELOG.md"/>
+                <exclude name="CLAUDE.md"/>
                 <exclude name="README.md"/>
                 <exclude name="LICENSE"/>
                 <exclude name="composer.json"/>
