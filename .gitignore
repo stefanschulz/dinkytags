@@ -713,3 +713,6 @@
 /vendor
 /composer.lock
 /.phpunit.cache
+
+# --- design sources (Affinity), kept outside the repo ---
+/.design/*.af
