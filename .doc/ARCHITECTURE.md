@@ -356,9 +356,9 @@ Every `PLG_SYSTEM_DINKYTAGS_PARAM_*` key referenced by the XML must exist in **b
 ## Compatibility
 
 - **PHP** 8.2+ (`match`, readonly promoted properties, `str_starts_with`, enums not used).
-  Functionally verified on 8.3 and 8.4.
+  Functionally verified on 8.2, 8.3 and 8.4.
 - **Joomla** 5.1+ and 6.x. Namespaced plugin only (`services/provider.php` +
-  `SubscriberInterface`), no legacy `JPlugin`. Functionally verified on 5.4.x and
+  `SubscriberInterface`), no legacy `JPlugin`. Functionally verified on 5.1.4, 5.4.x and
   **6.1.3** (see Testing).
 - **To do before Joomla 7**: `services/provider.php` still calls
   `new DinkyTags($dispatcher, $config)`. Passing the dispatcher is deprecated and ends with
