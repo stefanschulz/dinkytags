@@ -65,6 +65,13 @@ final class MetaWriter
     private const IMAGE_DEPENDENTS = ['og:image:width', 'og:image:height', 'og:image:alt'];
 
     /**
+     * A <meta> tag; ">" inside a quoted attribute value does not end it.
+     *
+     * @since  1.2.0
+     */
+    private const META_TAG = '/<meta\b(?:[^>"\']++|"[^"]*"|\'[^\']*\')*+>/i';
+
+    /**
      * Guards the repeated article:tag output against a double run within one request.
      *
      * @var    boolean
@@ -170,9 +177,13 @@ final class MetaWriter
     private function applyProperties(array $og, array $custom): array
     {
         $always        = (string) $this->params->get('override_mode', 'only-if-missing') === 'always';
-        $custom        = $always ? [] : $custom;
         $effective     = [];
         $keepOtherImage = false;
+
+        if ($always) {
+            $this->removeForeignOpenGraph(array_keys($og));
+            $custom = [];
+        }
 
         foreach ($og as $key => $value) {
             if (!$always) {
@@ -213,6 +224,118 @@ final class MetaWriter
     }
 
     /**
+     * Takes another extension's tags off the page for the keys about to be written:
+     * setMetaData() alone cannot replace a raw <meta> added with addCustomTag().
+     *
+     * @param   string[]  $keys  The og:* keys about to be written.
+     *
+     * @return  void
+     *
+     * @since   1.2.0
+     */
+    private function removeForeignOpenGraph(array $keys): void
+    {
+        $head     = $this->doc->getHeadData();
+        $metaTags = $head['metaTags'] ?? [];
+        $custom   = $head['custom'] ?? [];
+        $cleaned  = self::removeCustomOpenGraph($custom, $keys);
+
+        foreach (array_keys($metaTags['property'] ?? []) as $key) {
+            if (self::isReplaced(strtolower((string) $key), $keys)) {
+                unset($metaTags['property'][$key]);
+            }
+        }
+
+        if ($cleaned !== $custom) {
+            $this->decisions[] = 'remove replaced custom tags';
+        }
+
+        $this->doc->setHeadData(['metaTags' => $metaTags, 'custom' => $cleaned]);
+    }
+
+    /**
+     * Removes the <meta> tags of the given og:* keys from raw custom head chunks and
+     * keeps everything else. Replacing og:image also removes its og:image:* details.
+     *
+     * @param   array     $chunks  The 'custom' entries of the head data.
+     * @param   string[]  $keys    The og:* keys being replaced.
+     *
+     * @return  array  The remaining chunks; a chunk left empty is dropped.
+     *
+     * @since   1.2.0
+     */
+    public static function removeCustomOpenGraph(array $chunks, array $keys): array
+    {
+        $cleaned = [];
+
+        foreach ($chunks as $index => $chunk) {
+            // Scripts, styles and comments may quote a tag without containing one.
+            $parts = preg_split(
+                '#(<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->)#is',
+                (string) $chunk,
+                -1,
+                PREG_SPLIT_DELIM_CAPTURE
+            );
+
+            for ($i = 0, $count = \count($parts); $i < $count; $i += 2) {
+                $parts[$i] = preg_replace_callback(
+                    self::META_TAG,
+                    static fn (array $m): string => self::isReplaced(self::openGraphKey($m[0]), $keys) ? '' : $m[0],
+                    $parts[$i]
+                );
+            }
+
+            $result = implode('', $parts);
+
+            if ($result !== $chunk) {
+                $result = trim($result);
+            }
+
+            if ($result !== '') {
+                $cleaned[$index] = $result;
+            }
+        }
+
+        return $cleaned;
+    }
+
+    /**
+     * Whether writing the given keys replaces a tag published under $key.
+     *
+     * @param   string|null  $key   The key of an existing tag, null when it is not Open Graph.
+     * @param   string[]     $keys  The og:* keys being written.
+     *
+     * @return  boolean
+     *
+     * @since   1.2.0
+     */
+    private static function isReplaced(?string $key, array $keys): bool
+    {
+        if ($key === null) {
+            return false;
+        }
+
+        return \in_array($key, $keys, true)
+            || (str_starts_with($key, 'og:image:') && \in_array('og:image', $keys, true));
+    }
+
+    /**
+     * The og:* key a single <meta> tag declares.
+     *
+     * @param   string  $tag  The tag.
+     *
+     * @return  string|null  Lower-cased key, or null.
+     *
+     * @since   1.2.0
+     */
+    private static function openGraphKey(string $tag): ?string
+    {
+        return preg_match('/\sproperty\s*=\s*(["\'])\s*(og:[a-z0-9_:.\-]+)\s*\1/i', $tag, $m)
+            ? strtolower($m[2])
+            : null;
+    }
+
+    /**
      * Collects og:* values already on the document as raw custom <meta> tags
      * (added via Document::addCustomTag, typically by a component view - e.g.
      * iCagenda's event view).
@@ -250,16 +373,15 @@ final class MetaWriter
                 continue;
             }
 
-            if (!preg_match_all('/<meta\b[^>]*>/i', $chunk, $tags)) {
+            if (!preg_match_all(self::META_TAG, $chunk, $tags)) {
                 continue;
             }
 
             foreach ($tags[0] as $tag) {
-                if (
-                    preg_match('/\bproperty\s*=\s*(["\'])\s*(og:[a-z0-9_:.\-]+)\s*\1/i', $tag, $p)
-                    && preg_match('/\bcontent\s*=\s*(["\'])(.*?)\1/is', $tag, $c)
-                ) {
-                    $found[strtolower($p[2])] = html_entity_decode($c[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $key = self::openGraphKey($tag);
+
+                if ($key !== null && preg_match('/\bcontent\s*=\s*(["\'])(.*?)\1/is', $tag, $c)) {
+                    $found[$key] = html_entity_decode($c[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 }
             }
         }

@@ -267,7 +267,10 @@ with no description emits no empty `og:description`.
   - The spec (§3.7) names only `og:image` / `og:title` / `og:description` for the
     `getMetaData()` check; `og:site_name` / `og:locale` are guarded on top of that so a
     component that already set the page identity is left fully intact.
-- `always`: overwrite unconditionally.
+- `always`: the plugin's value replaces the other one. `setMetaData()` cannot replace a
+  raw `<meta>`, so `removeForeignOpenGraph()` first takes out exactly the tags of the keys
+  about to be written (with `og:image` also every `og:image:*`), from `metaTags` and from
+  the `custom` chunks, keeping the rest of each chunk.
 - The primary mechanism for leaving another producer alone is still
   `excluded_components` (iCagenda by default, gated by `exclude_components_enable`);
   `override_mode` is the secondary net.

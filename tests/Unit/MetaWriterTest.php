@@ -113,6 +113,70 @@ final class MetaWriterTest extends TestCase
         $this->assertSame($expected, MetaWriter::canonicalFromLinks($links));
     }
 
+    /**
+     * Raw head chunks, the og:* keys the plugin is about to write, what must remain.
+     *
+     * @return  array<string, array{0: string[], 1: string[], 2: string[]}>
+     */
+    public static function replacedTags(): array
+    {
+        $title = '<meta property="og:title" content="Foreign">';
+        $link  = '<link rel="author" href="/a">';
+        $video = '<meta property="og:video" content="/v.mp4">';
+
+        return [
+            'only the replaced key goes, the rest of the chunk stays' => [
+                [$link . $title . $video],
+                ['og:title'],
+                [$link . $video],
+            ],
+            'a chunk left empty is dropped'                           => [[$title, $link], ['og:title'], [$link]],
+            'image details go with the image'                         => [
+                [
+                    '<meta content="/f.png" property=\'og:image\'>',
+                    '<meta property="og:image:secure_url" content="/f.png">',
+                    '<meta property="og:image:width" content="100">',
+                ],
+                ['og:image'],
+                [],
+            ],
+            'image details stay when the image is not replaced'       => [
+                ['<meta property="og:image:width" content="100">'],
+                ['og:title'],
+                ['<meta property="og:image:width" content="100">'],
+            ],
+            'a longer key is another key'                             => [
+                ['<meta property="og:locale:alternate" content="fr_FR">'],
+                ['og:locale'],
+                ['<meta property="og:locale:alternate" content="fr_FR">'],
+            ],
+            'angle bracket inside the content'                        => [
+                ['<meta property="og:title" content="A > B">' . $link],
+                ['og:title'],
+                [$link],
+            ],
+            'text inside a script or comment is not a tag'            => [
+                ['<script>var a = \'' . $title . '\';</script><!--' . $title . '-->' . $title],
+                ['og:title'],
+                ['<script>var a = \'' . $title . '\';</script><!--' . $title . '-->'],
+            ],
+        ];
+    }
+
+    #[DataProvider('replacedTags')]
+    public function testRemoveCustomOpenGraph(array $chunks, array $keys, array $expected): void
+    {
+        $this->assertSame($expected, array_values(MetaWriter::removeCustomOpenGraph($chunks, $keys)));
+    }
+
+    public function testParsesContentWithAngleBracket(): void
+    {
+        $this->assertSame(
+            ['og:title' => 'A > B'],
+            MetaWriter::parseCustomOpenGraph(['<meta property="og:title" content="A > B">'])
+        );
+    }
+
     public function testNoCanonicalLink(): void
     {
         $this->assertSame('', MetaWriter::canonicalFromLinks(['/x.css' => ['relation' => 'stylesheet']]));
