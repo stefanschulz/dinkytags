@@ -68,6 +68,19 @@ require_match "$category" '<meta property="og:type" content="website"' 'Category
 require_match "$category" '<meta property="og:title" content="Uncategorised"' 'Category title is missing or wrong.'
 require_count "$category" '<meta property="og:image" content="[^"]+"' 1 'Category page must emit exactly one og:image.'
 
+echo "Checking a locked article leaks nothing to guests..."
+locked="$(curl --silent --show-error -H "$HOST_HEADER" --write-out '\nHTTP %{http_code}' \
+    "$BASE_URL/index.php?option=com_content&view=article&id=7")"
+require_match "$locked" '^HTTP 403$' 'Locked article did not answer with 403.'
+if grep -Eq '<meta (property="(og|article):|name="twitter:)' <<< "$locked"; then
+    echo '::error::The 403 page of a locked article contains Open Graph, article or Twitter tags.' >&2
+    exit 1
+fi
+if grep -Eq 'FX Locked Article|Gesperrter Einleitungstext|Geheimer Haupttext|fx-inline\.jpg' <<< "$locked"; then
+    echo '::error::The 403 page of a locked article names its title, text or image.' >&2
+    exit 1
+fi
+
 echo "Checking component template output is skipped..."
 component="$(fetch '/index.php?option=com_content&view=article&id=1&tmpl=component')"
 if grep -Eq '<meta (property="og:|name="twitter:)' <<< "$component"; then

@@ -23,9 +23,12 @@ use Joomla\Database\ParameterType;
 /**
  * Data access for the article and category contexts.
  *
- * Uses the com_content site model for the article (so no second heavy query and the
- * same access rules apply) and small direct queries for the bits the model does not
- * reliably carry (tags, category row, custom field value).
+ * Uses the com_content site model for the article (so no second heavy query) and
+ * small direct queries for the bits the model does not reliably carry (tags,
+ * category row, custom field value).
+ *
+ * The model does not enforce the view access level: it returns a restricted article
+ * too and only sets params->access-view to false. The caller has to check that.
  *
  * A failure here degrades to a generic payload rather than breaking the page, but is
  * logged to the 'plg_system_dinkytags' category (silent unless an admin configures a

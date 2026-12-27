@@ -43,9 +43,13 @@ For articles it also emits `article:published_time`, `article:modified_time`,
 `emit_article_meta`). `og:url` reuses the page's existing `rel=canonical` when present.
 
 It stays silent on: non-HTML output, `tmpl=component` / `print=1`, the offline page, the
-error page, admin / CLI / API, and — while **Skip certain components** is on (the default) —
-any component in `excluded_components` (default `com_icagenda`, which emits its own Open
-Graph for event pages).
+error page, any page answered with an error status (such as the "not authorised" page of a
+locked article), admin / CLI / API, and — while **Skip certain components** is on (the
+default) — any component in `excluded_components` (default `com_icagenda`, which emits its
+own Open Graph for event pages).
+
+With Joomla's "Show Unauthorised Links" on, a visitor without access sees the intro of a
+locked article; the tags then describe that teaser and never take an image from the body.
 
 ## Parameters
 

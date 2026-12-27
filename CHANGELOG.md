@@ -5,7 +5,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-_No changes yet._
+Locked articles no longer reveal their title, text or image to visitors without access.
+
+### Fixed
+- The "not authorised" page of a locked article no longer carries its title, text or image.
 
 ## [1.1.2] - 2026-11-07
 

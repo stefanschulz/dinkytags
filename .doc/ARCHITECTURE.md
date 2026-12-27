@@ -71,6 +71,7 @@ onBeforeCompileHead
        skip chain (each records a reason in $this->log, then returns):
          - tmpl=component | format != html | print=1
          - site offline
+         - response status >= 400 (e.g. the 403 page of a locked article)
          - exclude_components_enable=1 AND option in excluded_components   (default: com_icagenda)
          - active menu item id in excluded_menu_items
        $context = ContextDetector::detect(...)
@@ -192,9 +193,13 @@ long or entity-polluted meta description cannot leak into the tag.
 **File**: `src/Helper/ArticleLoader.php`
 
 - **`article()`** boots `com_content`, creates the `Site` `Article` model with
-  `['ignore_request' => true]`, sets `article.id` and `params`, calls `getItem()`. Same
-  access rules as the front end, no second heavy query. Wrapped in
-  `try/catch (\Throwable)`.
+  `['ignore_request' => true]`, sets `article.id` and `params`, calls `getItem()`. No
+  second heavy query. Wrapped in `try/catch (\Throwable)`. The model does **not**
+  enforce the view access level: a restricted article is returned as well, only with
+  `params->access-view = false`. The view decides what to show, so the plugin has to:
+  `process()` skips every response with status >= 400, and `buildArticle()` emits
+  nothing without access unless "Show Unauthorised Links" is on, in which case the
+  body is left out of the image search.
 - **`tags()`** first reads whatever the model populated (`$item->tags->itemTags` or
   `$item->tags`); if empty, runs a direct `#__contentitem_tag_map` + `#__tags` query for
   `type_alias = 'com_content.article'`.

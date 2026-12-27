@@ -42,7 +42,13 @@ VALUES
 (6, 0, 'FX Small Image', 'fx-smallimg',
  '<p>Einleitungstext fuer den Kleinbild-Fall.</p>', '', 1, 2, @now, (SELECT id FROM jos_users WHERE username='admin' LIMIT 1), '', '2020-01-01 00:00:00', 0, @now,
  '{"image_fulltext":"images/fx-small.png","image_fulltext_alt":""}',
- '{}', '{}', 1, 6, '', 'Meta-Beschreibung fuer den Kleinbild-Fall.', 1, 0, '{}', 0, '*', '');
+ '{}', '{}', 1, 6, '', 'Meta-Beschreibung fuer den Kleinbild-Fall.', 1, 0, '{}', 0, '*', ''),
+
+-- Access level "Registered": guests get a 403 page from Joomla.
+(7, 0, 'FX Locked Article', 'fx-locked',
+ '<p>Gesperrter Einleitungstext.</p>', '<p>Geheimer Haupttext <img src="images/fx-inline.jpg" alt="geheim"></p>',
+ 1, 2, @now, (SELECT id FROM jos_users WHERE username='admin' LIMIT 1), '', '2020-01-01 00:00:00', 0, @now,
+ '{}', '{}', '{}', 1, 7, '', '', 2, 0, '{}', 0, '*', '');
 
 -- One tag, mapped to article 1 (tests repeated article:tag output).
 INSERT IGNORE INTO jos_tags
