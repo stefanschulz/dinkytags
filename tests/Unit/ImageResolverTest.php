@@ -86,6 +86,30 @@ final class ImageResolverTest extends TestCase
     }
 
     /**
+     * @return  array<string, array{0: string, 1: string}>
+     */
+    public static function encodeCases(): array
+    {
+        $encoded = 'images/Mein%20Bild%20%C3%BC.jpg';
+
+        return [
+            'spaces and umlauts'            => ['images/Mein Bild ü.jpg', $encoded],
+            'already encoded, not twice'    => [$encoded, $encoded],
+            'partly encoded'                => ['images/Mein%20Bild ü.jpg', $encoded],
+            'plain path is unchanged'       => ['images/sub-dir/a_b.v2~1.jpg', 'images/sub-dir/a_b.v2~1.jpg'],
+            'query is left as it is'        => ['images/a b.jpg?v=1&t=%20', 'images/a%20b.jpg?v=1&t=%20'],
+            'a literal percent sign'        => ['images/100%.jpg', 'images/100%25.jpg'],
+            'a plus sign is not a space'    => ['images/a+b.jpg', 'images/a%2Bb.jpg'],
+        ];
+    }
+
+    #[DataProvider('encodeCases')]
+    public function testEncodePath(string $reference, string $expected): void
+    {
+        $this->assertSame($expected, ImageResolver::encodePath($reference));
+    }
+
+    /**
      * @return  array<string, array{0: string|null, 1: array{url:string,width:int|null,height:int|null}|null}>
      */
     public static function resolveCases(): array

@@ -71,10 +71,13 @@ final class ImageResolver
 
         // Local: make it relative to the site root, then absolute via Uri::root().
         $rel  = self::relativePath($value, Uri::root(true));
-        $size = self::localImageSize($rel);
+        $file = explode('?', $rel, 2)[0];
+
+        // The reference may name the file as it is or percent-encoded.
+        $size = self::localImageSize($file) ?? self::localImageSize(rawurldecode($file));
 
         return [
-            'url'    => rtrim(Uri::root(), '/') . '/' . $rel,
+            'url'    => rtrim(Uri::root(), '/') . '/' . self::encodePath($rel),
             'width'  => $size[0] ?? null,
             'height' => $size[1] ?? null,
         ];
@@ -102,6 +105,28 @@ final class ImageResolver
         }
 
         return ltrim($value, '/');
+    }
+
+    /**
+     * Percent-encodes the path of a local reference, segment by segment; what is
+     * encoded already is not encoded again. A query is left as it is.
+     *
+     * @param   string  $reference  A path, optionally with "?query".
+     *
+     * @return  string
+     *
+     * @since   1.2.0
+     */
+    public static function encodePath(string $reference): string
+    {
+        $parts    = explode('?', $reference, 2);
+        $segments = array_map(
+            static fn (string $segment): string => rawurlencode(rawurldecode($segment)),
+            explode('/', $parts[0])
+        );
+        $parts[0] = implode('/', $segments);
+
+        return implode('?', $parts);
     }
 
     /**

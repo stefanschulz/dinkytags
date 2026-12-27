@@ -21,6 +21,7 @@ Locked articles no longer reveal their title, text or image to visitors without 
 - "Last-resort logo image" now works on every page, not only on single articles.
 - A category whose description is only an image now gets the site description.
 - Words separated by a line break no longer run together in descriptions.
+- Image URLs with spaces or umlauts are percent-encoded, and encoded references get their width and height again.
 - Another extension's tags written as `name="og:…"` now count as present, so they are not doubled.
 - An `og:type` or `og:url` set by another extension is kept unless "Overwrite existing tags" is on; a kept type other than `article` gets no `article:*` tags.
 

@@ -191,7 +191,9 @@ image chain of every context, not only of articles.
 
 `ImageResolver::resolve()` makes the chosen reference absolute. A local reference is first
 made relative to the site root (`relativePath()`): on a subfolder install the editor writes
-`/folder/images/x.jpg`, and the folder is part of `Uri::root()` already.
+`/folder/images/x.jpg`, and the folder is part of `Uri::root()` already. The size is looked
+up for the name as given, then percent-decoded; the URL path is percent-encoded per segment
+(`encodePath()`). Remote URLs are not touched.
 
 ### Text excerpting — `Text::excerpt()`
 
