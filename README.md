@@ -38,6 +38,9 @@ The zip and a matching `update.xml` land in `.releases/`.
 | Home | `website` | site name | site meta description | `home_image` → `default_image` |
 | Any other HTML page | `website` | page title (site-name affix stripped) | document meta description | `default_image` |
 
+If the front page is a single article, it is treated as that article: its title,
+description and image apply, `og:type` is `article`, and `home_image` is not used.
+
 For articles it also emits `article:published_time`, `article:modified_time`,
 `article:section`, one `article:tag` per tag, and `article:author` (toggle with
 `emit_article_meta`). `article:author` is left out where the article page hides the
@@ -60,7 +63,8 @@ locked article; the tags then describe that teaser and never take an image from 
   none ticked, no page gets any.
 - **Default image** (`default_image`) — site-wide fallback share image, ideally
   1200×630. Empty ⇒ no `og:image` rather than a placeholder.
-- **Home page image** (`home_image`) — overrides the default on the home page only.
+- **Home page image** (`home_image`) — overrides the default on the home page only; not
+  used when the front page is a single article.
 - **Article description from** (`description_source`) — `metadesc-first` (default) or
   `introtext-first`.
 - **Description length** (`description_length`) — character cap, word-boundary cut,

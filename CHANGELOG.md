@@ -24,6 +24,7 @@ Locked articles no longer reveal their title, text or image to visitors without 
 - Words separated by a line break no longer run together in descriptions.
 - A description cut exactly at the end of a word keeps that word.
 - The German plugin description in the extension manager uses proper umlauts.
+- The help text of "Home page image" and the README say that a single article as front page keeps its own data.
 - The help text of "Parameters to strip" and the docs say that only exact names work, no wildcards.
 - Image URLs with spaces or umlauts are percent-encoded, and encoded references get their width and height again.
 - A custom image field that is unpublished or restricted is no longer used for visitors who may not see it.
