@@ -104,22 +104,25 @@ render must never fail because of a meta tag.
 
 **File**: `src/Helper/ContextDetector.php`
 
-1. **The `com_content` view is honoured first.** `view=article` -> `article`,
-   `view=category` -> `category`, `view=featured` -> `featured`.
-2. `home` is only returned when the request really is the front page: the active menu
-   item is `home == 1`, **and** there is no `id` parameter, **and** the request's
-   `option` matches the home item's own component. A `featured` or `category` view that
-   meets those conditions collapses to `home` (a front page that is a featured/category
-   view); `article` never does.
-3. A `home` menu item with no recognised `com_content` view and matching component (a
-   non-com_content home) -> `home`. Everything else -> `other`.
+`detect()` reads option, view, id and the active menu item; `classify()` decides.
 
-**Why the `id` / component guard matters:** an article or category reached *without its
-own menu item* is rendered under the site's default Itemid, which on most sites is the
-home item (`home == 1`). An earlier version checked `home` first and mislabelled every
-menu-less article as `home` — caught by the Phase 10 Docker pass. The guard also means
-`$input->getInt('id', 0)` must pass an explicit default: Joomla's `getInt()` returns
-`null`, not `0`, for a missing key, and `null === 0` is false.
+1. **The `com_content` view is honoured first.** `view=article` -> `article` (also when
+   the article is the front page), `view=category` -> `category`, `view=featured` ->
+   `featured`; the latter two become `home` when the request is the front page.
+2. A request is the front page when the active menu item is `home == 1` **and** its
+   `option`, `view` and `id` equal those of the item's query (a missing `id` counts as 0).
+   This covers a category blog, a contact or any other component as front page. Other
+   query variables (`start`, `limitstart`) do not matter.
+3. Any other front-page request -> `home`, everything else -> `other`.
+
+**Why all three are compared:** an article, category or archive reached *without its own
+menu item* is rendered under the site's default Itemid, which on most sites is the home
+item. Comparing less let such pages claim to be the front page, or kept a front page with
+an `id` in its menu item from being recognised. `$input->getInt('id', 0)` must pass an
+explicit default: Joomla's `getInt()` returns `null`, not `0`, for a missing key.
+
+With the SEF plugin's strict routing on, Joomla redirects some of these non-SEF URLs to
+the front page before the plugin runs; the result then is `home`, correctly.
 
 `CONTEXTS` (the public constant) is also the default for the `enabled_views` parameter.
 

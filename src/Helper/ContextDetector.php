@@ -65,13 +65,6 @@ final class ContextDetector
     /**
      * Returns the context for the current request.
      *
-     * The com_content view is honoured first, so an article or category reached
-     * without its own menu item (and therefore rendered under the default / home
-     * Itemid) is still classified as `article` / `category` rather than `home`.
-     * A home menu item only yields `home` when the request really is the front page:
-     * its own featured / category view (or a non-com_content home), with no `id` and
-     * the same component as the menu item.
-     *
      * @param   SiteApplication  $app    The site application.
      * @param   Input            $input  The request input.
      *
@@ -82,13 +75,44 @@ final class ContextDetector
     public static function detect(SiteApplication $app, Input $input): string
     {
         $active = $app->getMenu()?->getActive();
-        $option = $input->getCmd('option');
-        $view   = $input->getCmd('view');
 
-        $isHome = $active !== null
-            && (int) ($active->home ?? 0) === 1
-            && $input->getInt('id', 0) === 0
-            && ($option === '' || $option === ($active->query['option'] ?? 'com_content'));
+        return self::classify(
+            $input->getCmd('option'),
+            $input->getCmd('view'),
+            $input->getInt('id', 0),
+            $active !== null && (int) ($active->home ?? 0) === 1 ? (array) $active->query : null
+        );
+    }
+
+    /**
+     * Classifies a request.
+     *
+     * The com_content article view is honoured first, so an article is `article` even
+     * as the front page. Otherwise a request is `home` only when option, view and id
+     * are exactly those of the home menu item: an archive, another category or another
+     * contact rendered under the home Itemid is not the front page. Further query
+     * variables such as the pagination offset do not matter.
+     *
+     * @param   string      $option     The component.
+     * @param   string      $view       The view.
+     * @param   integer     $id         The requested id, 0 when there is none.
+     * @param   array|null  $homeQuery  Query of the active menu item if it is the home item, else null.
+     *
+     * @return  string  One of self::CONTEXTS.
+     *
+     * @since   1.2.0
+     */
+    public static function classify(string $option, string $view, int $id, ?array $homeQuery): string
+    {
+        $isHome = false;
+
+        if ($homeQuery !== null) {
+            $isHome = $option === ''
+                ? $id === 0
+                : $option === ($homeQuery['option'] ?? '')
+                    && $view === ($homeQuery['view'] ?? '')
+                    && $id === (int) ($homeQuery['id'] ?? 0);
+        }
 
         if ($option === 'com_content') {
             if ($view === 'article') {
