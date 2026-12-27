@@ -178,7 +178,7 @@ Spec section 3.3, implemented literally, first hit wins:
 1. `#__content.images` JSON -> `image_fulltext`
 2. `#__content.images` JSON -> `image_intro`
 3. custom field named by `image_custom_field` (media-field JSON `{"imagefile":...}` or a
-   bare path, both handled)
+   bare path, both handled); only a published field in a view level of the current user
 4. first `<img src>` in `fulltext`, then `introtext` (raw regex, no content-plugin
    expansion); commented-out images, empty values and `data:` URIs are passed over
 5. category param image (`#__categories.params.image` of the article's category)

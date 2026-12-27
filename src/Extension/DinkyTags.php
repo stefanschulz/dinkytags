@@ -522,7 +522,7 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
         $fieldName = trim((string) $this->params->get('image_custom_field', ''));
 
         if ($fieldName !== '') {
-            $fromField = $this->normalizeMediaValue(ArticleLoader::customFieldValue($id, $fieldName));
+            $fromField = $this->normalizeMediaValue(ArticleLoader::customFieldValue($app, $id, $fieldName));
 
             if ($fromField !== null) {
                 $this->log[] = 'image source: custom field "' . $fieldName . '"';

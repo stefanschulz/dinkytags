@@ -167,24 +167,27 @@ final class ArticleLoader
     }
 
     /**
-     * Reads the stored value of a com_content custom field by field name.
+     * Reads the stored value of a published com_content custom field, by field name,
+     * if the current user may see the field.
      *
-     * @param   integer  $articleId  The article id.
-     * @param   string   $fieldName  The field's machine name (not its label).
+     * @param   SiteApplication  $app        The site application.
+     * @param   integer          $articleId  The article id.
+     * @param   string           $fieldName  The field's machine name (not its label).
      *
-     * @return  string|null  The raw stored value, or null when unset/empty.
+     * @return  string|null  The raw stored value, or null when unset, empty or hidden.
      *
      * @since   1.0.0
      */
-    public static function customFieldValue(int $articleId, string $fieldName): ?string
+    public static function customFieldValue(SiteApplication $app, int $articleId, string $fieldName): ?string
     {
         if ($articleId <= 0 || $fieldName === '') {
             return null;
         }
 
         try {
-            $db    = Factory::getContainer()->get('DatabaseDriver');
-            $query = $db->getQuery(true)
+            $db     = Factory::getContainer()->get('DatabaseDriver');
+            $levels = $app->getIdentity()->getAuthorisedViewLevels();
+            $query  = $db->getQuery(true)
                 ->select($db->quoteName('fv.value'))
                 ->from($db->quoteName('#__fields', 'f'))
                 ->join(
@@ -194,6 +197,8 @@ final class ArticleLoader
                 ->where($db->quoteName('f.context') . ' = ' . $db->quote('com_content.article'))
                 ->where($db->quoteName('f.name') . ' = :name')
                 ->where($db->quoteName('fv.item_id') . ' = :id')
+                ->where($db->quoteName('f.state') . ' = 1')
+                ->whereIn($db->quoteName('f.access'), $levels)
                 ->bind(':name', $fieldName)
                 ->bind(':id', $articleId)
                 ->setLimit(1);
