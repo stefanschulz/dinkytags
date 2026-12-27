@@ -407,7 +407,7 @@ final class MetaWriter
     }
 
     /**
-     * Returns the href of the first rel="canonical" link already on the document.
+     * Returns the URL of the first rel="canonical" link already on the document.
      *
      * @return  string
      *
@@ -415,13 +415,30 @@ final class MetaWriter
      */
     private function canonicalFromHead(): string
     {
-        $links = $this->doc->getHeadData()['links'] ?? [];
+        return self::canonicalFromLinks($this->doc->getHeadData()['links'] ?? []);
+    }
 
+    /**
+     * Extracts the canonical URL from the head links, as a plain URL.
+     *
+     * Joomla's SEF plugin adds the link HTML-escaped when a domain is configured
+     * there; setMetaData() escapes again on render, so the escaping is undone here.
+     * htmlspecialchars_decode() on purpose: it leaves a plain URL with parameters
+     * such as "&copy=1" alone.
+     *
+     * @param   array  $links  The 'links' entries of the head data, keyed by href.
+     *
+     * @return  string  The URL, or an empty string.
+     *
+     * @since   1.2.0
+     */
+    public static function canonicalFromLinks(array $links): string
+    {
         foreach ($links as $href => $link) {
             $relation = \is_array($link) ? ($link['relation'] ?? '') : '';
 
             if (strtolower((string) $relation) === 'canonical' && \is_string($href) && $href !== '') {
-                return $href;
+                return htmlspecialchars_decode($href, ENT_QUOTES);
             }
         }
 

@@ -231,7 +231,8 @@ with no description emits no empty `og:description`.
 ### `og:url` — the detail that matters
 
 1. Reuse an existing `rel=canonical`: scan `$doc->getHeadData()['links']` for
-   `relation === 'canonical'` and take its href.
+   `relation === 'canonical'` and take its href, `htmlspecialchars_decode()`d: Joomla's
+   SEF plugin stores it escaped when a domain is set there (`canonicalFromLinks()`).
 2. Else build from `Uri::getInstance()->toString(['scheme','host','port','path','query'])`.
 3. If `strip_query_params_enable=1` (default), remove the query keys listed in
    `strip_query_params` — **preserving the order and encoding of the parameters that

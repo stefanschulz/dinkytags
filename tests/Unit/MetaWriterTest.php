@@ -78,4 +78,43 @@ final class MetaWriterTest extends TestCase
     {
         $this->assertSame($expected, MetaWriter::parseCustomOpenGraph($chunks));
     }
+
+    /**
+     * The canonical link as it sits in the head data: Joomla's SEF plugin stores it
+     * HTML-escaped, other code stores it as a plain URL.
+     *
+     * @return  array<string, array{0: string, 1: string}>
+     */
+    public static function canonicalLinks(): array
+    {
+        $plain = 'https://e.test/index.php?option=com_content&view=article&utm_source=a&copy=1';
+
+        return [
+            'escaped by the SEF plugin' => [
+                'https://e.test/index.php?option=com_content&amp;view=article&amp;utm_source=a&amp;copy=1',
+                $plain,
+            ],
+            'plain URL is kept'         => [$plain, $plain],
+            'entity-like parameter names are not decoded' => [
+                'https://e.test/?a=1&copy=2&reg=3&lt=4',
+                'https://e.test/?a=1&copy=2&reg=3&lt=4',
+            ],
+        ];
+    }
+
+    #[DataProvider('canonicalLinks')]
+    public function testCanonicalFromLinks(string $href, string $expected): void
+    {
+        $links = [
+            'https://e.test/favicon.ico' => ['relation' => 'icon', 'relType' => 'rel'],
+            $href                        => ['relation' => 'canonical', 'relType' => 'rel'],
+        ];
+
+        $this->assertSame($expected, MetaWriter::canonicalFromLinks($links));
+    }
+
+    public function testNoCanonicalLink(): void
+    {
+        $this->assertSame('', MetaWriter::canonicalFromLinks(['/x.css' => ['relation' => 'stylesheet']]));
+    }
 }
