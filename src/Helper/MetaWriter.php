@@ -73,6 +73,11 @@ final class MetaWriter
     private const IMAGE_DEPENDENTS = ['og:image:width', 'og:image:height', 'og:image:alt'];
 
     /**
+     * Scripts, styles and comments may quote a tag without containing one.
+     */
+    private const QUOTING_BLOCK = '#(<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->)#is';
+
+    /**
      * A <meta> tag; ">" inside a quoted attribute value does not end it.
      *
      * @since  1.2.0
@@ -335,13 +340,7 @@ final class MetaWriter
         $cleaned = [];
 
         foreach ($chunks as $index => $chunk) {
-            // Scripts, styles and comments may quote a tag without containing one.
-            $parts = preg_split(
-                '#(<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->)#is',
-                (string) $chunk,
-                -1,
-                PREG_SPLIT_DELIM_CAPTURE
-            );
+            $parts = preg_split(self::QUOTING_BLOCK, (string) $chunk, -1, PREG_SPLIT_DELIM_CAPTURE);
 
             for ($i = 0, $count = \count($parts); $i < $count; $i += 2) {
                 $parts[$i] = preg_replace_callback(
@@ -441,7 +440,9 @@ final class MetaWriter
                 continue;
             }
 
-            if (!preg_match_all(self::META_TAG, $chunk, $tags)) {
+            $markup = implode(' ', preg_split(self::QUOTING_BLOCK, $chunk));
+
+            if (!preg_match_all(self::META_TAG, $markup, $tags)) {
                 continue;
             }
 

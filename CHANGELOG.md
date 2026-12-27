@@ -19,6 +19,7 @@ Social previews no longer expose locked articles, hidden tags or hidden authors.
 - A custom image field that is unpublished or restricted, itself or through its field group, is no longer used for visitors who may not see it.
 - A category blog or contact as front page is detected as home; archive and category overview pages no longer are.
 - `og:url` is no longer escaped twice (and keeps no tracking parameters) when the SEF plugin has a domain set.
+- Another extension's tag that is only commented out or quoted in a script no longer counts as present.
 - With "Overwrite existing tags" on, another extension's raw tag is replaced instead of appearing next to ours.
 - The Twitter card follows the image, width and alt text another extension has set.
 - Pages without any image use the small Twitter card `summary`.

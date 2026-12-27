@@ -26,6 +26,14 @@ final class MetaWriterTest extends TestCase
     public static function customChunks(): array
     {
         return [
+            'commented out and quoted tags do not count' => [
+                [
+                    '<!-- <meta property="og:title" content="old"> -->',
+                    '<script>var t = \'<meta property="og:image" content="x.png">\';</script>'
+                        . '<meta property="og:type" content="event">',
+                ],
+                ['og:type' => 'event'],
+            ],
             'plain keys'                      => [
                 ['<meta property="og:title" content="T">'],
                 ['og:title' => 'T'],
