@@ -40,7 +40,8 @@ The zip and a matching `update.xml` land in `.releases/`.
 
 For articles it also emits `article:published_time`, `article:modified_time`,
 `article:section`, one `article:tag` per tag, and `article:author` (toggle with
-`emit_article_meta`). `og:url` reuses the page's existing `rel=canonical` when present.
+`emit_article_meta`). `article:author` is left out where the article page hides the
+author. `og:url` reuses the page's existing `rel=canonical` when present.
 
 It stays silent on: non-HTML output, `tmpl=component` / `print=1`, the offline page, the
 error page, any page answered with an error status (such as the "not authorised" page of a

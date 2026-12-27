@@ -412,7 +412,7 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
                 'modified'  => $this->iso($item->modified ?? null),
                 'section'   => $section !== '' ? $section : null,
                 'tags'      => ArticleLoader::tags($app, $id),
-                'author'    => $this->authorName($item),
+                'author'    => $this->authorShown($app, $item) ? $this->authorName($item) : null,
             ];
         }
 
@@ -691,6 +691,42 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
         } catch (\Exception $e) {
             return null;
         }
+    }
+
+    /**
+     * Whether the article page shows the author line.
+     *
+     * The model lays the article's own settings over the menu / global ones. The view
+     * does the opposite when the active menu item points to this very article: then
+     * the menu item (including what it inherits from the global options) wins.
+     *
+     * @param   SiteApplication  $app   The site application.
+     * @param   object           $item  The loaded article item.
+     *
+     * @return  boolean
+     *
+     * @since   1.2.0
+     */
+    private function authorShown(SiteApplication $app, object $item): bool
+    {
+        if (!isset($item->params)) {
+            return true;
+        }
+
+        $params = $item->params;
+        $active = $app->getMenu()?->getActive();
+
+        if (
+            $active !== null
+            && ($active->query['option'] ?? '') === 'com_content'
+            && ($active->query['view'] ?? '') === 'article'
+            && (int) ($active->query['id'] ?? 0) === (int) $item->id
+        ) {
+            $params = clone $item->params;
+            $params->merge($app->getParams());
+        }
+
+        return (int) $params->get('show_author', 1) === 1;
     }
 
     /**

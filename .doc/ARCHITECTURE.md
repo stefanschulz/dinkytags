@@ -287,7 +287,9 @@ with no description emits no empty `og:description`.
 Only when the `og:type` in force is `article` (a kept foreign type such as `event` gets
 none; `fb:app_id` is not affected) and `emit_article_meta=1`: `article:published_time`,
 `article:modified_time` (ISO-8601 from `publish_up` / `modified`), `article:section`,
-`article:author`. `article:tag` is emitted **once per tag** via `addCustomTag` (Joomla's
+`article:author`, the latter only when the page shows the author line (`authorShown()`:
+with a menu item of its own, that item's settings win over the article's, as in the
+article view). `article:tag` is emitted **once per tag** via `addCustomTag` (Joomla's
 `setMetaData` overwrites by key and cannot repeat); a `static` flag guards against a
 double run within one request. `fb:app_id` is emitted on **every** context when the
 parameter is set (a page-level tag Facebook uses across the whole site) — a deliberate

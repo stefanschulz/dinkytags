@@ -12,6 +12,7 @@ Locked articles no longer reveal their title, text or image to visitors without 
 - `article:tag` lists only published tags the visitor may see, not unpublished or restricted ones.
 - `og:url` is no longer escaped twice (and keeps no tracking parameters) when the SEF plugin has a domain set.
 - Unticking all views in "Handle these views" is saved now instead of switching all of them on again.
+- `article:author` is left out when the article page hides the author.
 - A category blog or contact as front page is detected as home; archive and category overview pages no longer are.
 - The image search in the article text skips `data:` images and commented-out ones and no longer mistakes `data-src` for `src`.
 - On a subfolder install, an image path that already contains the folder no longer gets it twice.
