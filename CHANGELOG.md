@@ -16,6 +16,7 @@ Locked articles no longer reveal their title, text or image to visitors without 
 - The image search in the article text skips `data:` images and commented-out ones and no longer mistakes `data-src` for `src`.
 - On a subfolder install, an image path that already contains the folder no longer gets it twice.
 - With "Overwrite existing tags" on, another extension's raw tag is replaced instead of appearing next to ours.
+- The Twitter card now follows the image, width and alt text another extension has set.
 
 ## [1.1.2] - 2026-11-07
 

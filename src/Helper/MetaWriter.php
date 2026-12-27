@@ -112,10 +112,9 @@ final class MetaWriter
      */
     public function write(array $data): array
     {
-        $custom    = $this->customOpenGraph();
-        $effective = $this->applyProperties($this->collectOpenGraph($data), $custom);
+        $effective = $this->applyProperties($this->collectOpenGraph($data));
         $this->writeArticleMeta($data);
-        $this->writeTwitter($data, $effective, $custom);
+        $this->writeTwitter($data, $effective);
 
         return $this->decisions;
     }
@@ -165,25 +164,28 @@ final class MetaWriter
 
     /**
      * Writes the og:* map, honouring override_mode, and returns the values that are
-     * effectively in force afterwards (ours, or a kept pre-existing one).
+     * in force on the page afterwards: ours, and whatever else is there.
      *
-     * @param   array<string, string>  $og      The og:* map.
-     * @param   array<string, string>  $custom  og:* already present as custom tags.
+     * @param   array<string, string>  $og  The og:* map.
      *
      * @return  array<string, string>
      *
      * @since   1.0.0
      */
-    private function applyProperties(array $og, array $custom): array
+    private function applyProperties(array $og): array
     {
-        $always        = (string) $this->params->get('override_mode', 'only-if-missing') === 'always';
-        $effective     = [];
+        $always         = (string) $this->params->get('override_mode', 'only-if-missing') === 'always';
         $keepOtherImage = false;
 
         if ($always) {
             $this->removeForeignOpenGraph(array_keys($og));
-            $custom = [];
         }
+
+        $custom = $this->customOpenGraph();
+
+        // Also counts for keys we have no value for: the Twitter block has to
+        // describe the image that is really on the page.
+        $effective = self::existingOpenGraph($this->doc->getHeadData()['metaTags'] ?? [], $custom);
 
         foreach ($og as $key => $value) {
             if (!$always) {
@@ -215,12 +217,42 @@ final class MetaWriter
                 continue;
             }
 
+            // Width or alt found for an image we are about to replace do not apply.
+            if ($key === 'og:image') {
+                $effective = array_diff_key($effective, array_flip(self::IMAGE_DEPENDENTS));
+            }
+
             $this->doc->setMetaData($key, $value, 'property');
             $effective[$key]  = $value;
             $this->decisions[] = 'set ' . $key;
         }
 
         return $effective;
+    }
+
+    /**
+     * Every og:* value on the page. A meta tag wins over a raw custom <meta>.
+     *
+     * @param   array                  $metaTags  The 'metaTags' entry of the head data.
+     * @param   array<string, string>  $custom    og:* present as raw custom tags.
+     *
+     * @return  array<string, string>  Empty values are left out.
+     *
+     * @since   1.2.0
+     */
+    public static function existingOpenGraph(array $metaTags, array $custom): array
+    {
+        $found = array_map('trim', $custom);
+
+        foreach ($metaTags['property'] ?? [] as $key => $content) {
+            $content = trim((string) $content);
+
+            if ($content !== '' && str_starts_with((string) $key, 'og:')) {
+                $found[$key] = $content;
+            }
+        }
+
+        return array_filter($found, 'strlen');
     }
 
     /**
@@ -450,13 +482,12 @@ final class MetaWriter
      *
      * @param   array                  $data       The payload.
      * @param   array<string, string>  $effective  The og:* values in force.
-     * @param   array<string, string>  $custom     og:* already present as custom tags.
      *
      * @return  void
      *
      * @since   1.0.0
      */
-    private function writeTwitter(array $data, array $effective, array $custom): void
+    private function writeTwitter(array $data, array $effective): void
     {
         if ((int) $this->params->get('emit_twitter', 1) !== 1) {
             return;
@@ -465,14 +496,11 @@ final class MetaWriter
         $ownImageUrl = \is_array($data['image'] ?? null) ? ($data['image']['url'] ?? null) : null;
         $effImage    = $effective['og:image'] ?? '';
 
-        // Width: ours when the effective image is the one we resolved; otherwise a
-        // width another extension published next to its own og:image; else unknown.
-        if ($effImage !== '' && $effImage === $ownImageUrl) {
+        // The width published next to the image; else ours, if it is our image.
+        $width = (int) ($effective['og:image:width'] ?? 0) ?: null;
+
+        if ($width === null && $effImage !== '' && $effImage === $ownImageUrl) {
             $width = $data['image']['width'] ?? null;
-        } elseif ($effImage !== '' && isset($custom['og:image:width'])) {
-            $width = (int) $custom['og:image:width'] ?: null;
-        } else {
-            $width = null;
         }
 
         $card = ($width === null || $width >= self::LARGE_IMAGE_MIN_WIDTH) ? 'summary_large_image' : 'summary';

@@ -177,6 +177,35 @@ final class MetaWriterTest extends TestCase
         );
     }
 
+    public function testExistingOpenGraphFromBothSources(): void
+    {
+        $metaTags = [
+            'name'     => ['twitter:card' => 'summary'],
+            'property' => [
+                'og:image'       => 'https://e.test/meta.png',
+                'og:image:width' => '100',
+                'og:title'       => '  ',
+                'fb:app_id'      => '1',
+            ],
+        ];
+        $custom = [
+            'og:image'     => 'https://e.test/raw.png',
+            'og:title'     => 'Raw title',
+            'og:image:alt' => ' Raw alt ',
+            'og:locale'    => '',
+        ];
+
+        $this->assertEquals(
+            [
+                'og:image'       => 'https://e.test/meta.png',
+                'og:image:width' => '100',
+                'og:image:alt'   => 'Raw alt',
+                'og:title'       => 'Raw title',
+            ],
+            MetaWriter::existingOpenGraph($metaTags, $custom)
+        );
+    }
+
     public function testNoCanonicalLink(): void
     {
         $this->assertSame('', MetaWriter::canonicalFromLinks(['/x.css' => ['relation' => 'stylesheet']]));
