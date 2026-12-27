@@ -259,9 +259,11 @@ with no description emits no empty `og:description`.
 
 - `only-if-missing` (default): before writing a **guarded** key
   (`MetaWriter::GUARDED` = `og:type` / `og:title` / `og:description` / `og:url` /
-  `og:image` / `og:site_name` / `og:locale`), check `$doc->getMetaData($k, 'property')` — if already non-empty, keep the
-  existing value. Any og:* key another extension emitted as a raw custom `<meta>` (see
-  `customOpenGraph()`) is kept the same way, guarded or not. When `og:image` is kept from
+  `og:image` / `og:site_name` / `og:locale`), look for a meta tag of that key, under
+  `property` or `name` (what `setMetaData()` uses without a third argument) — if non-empty,
+  keep the existing value and do not rewrite that tag. Any og:* key another extension
+  emitted as a raw custom `<meta>`, again with `property` or `name` (see
+  `customOpenGraph()`), is kept the same way, guarded or not. When `og:image` is kept from
   elsewhere, `og:image:width/height/alt` are skipped too (they would describe the wrong
   image), and `twitter:image` follows the effective value.
   - The spec (§3.7) names only `og:image` / `og:title` / `og:description` for the

@@ -177,6 +177,39 @@ final class MetaWriterTest extends TestCase
         );
     }
 
+    public function testParsesNameAttributeToo(): void
+    {
+        $this->assertSame(
+            ['og:title' => 'Named'],
+            MetaWriter::parseCustomOpenGraph([
+                '<meta name="og:title" content="Named">',
+                '<meta name="description" content="Not Open Graph">',
+                '<meta data-name="og:image" content="/not-a-tag-key.png">',
+            ])
+        );
+    }
+
+    public function testRemovesNameVariant(): void
+    {
+        $this->assertSame(
+            [],
+            MetaWriter::removeCustomOpenGraph(['<meta name="og:title" content="Named">'], ['og:title'])
+        );
+    }
+
+    public function testExistingOpenGraphPrefersPropertyOverName(): void
+    {
+        $metaTags = [
+            'name'     => ['og:title' => 'by name', 'og:description' => 'only by name', 'twitter:card' => 'x'],
+            'property' => ['og:title' => 'by property'],
+        ];
+
+        $this->assertEquals(
+            ['og:title' => 'by property', 'og:description' => 'only by name'],
+            MetaWriter::existingOpenGraph($metaTags, [])
+        );
+    }
+
     public function testExistingOpenGraphFromBothSources(): void
     {
         $metaTags = [

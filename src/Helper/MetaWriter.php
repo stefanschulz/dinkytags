@@ -191,17 +191,18 @@ final class MetaWriter
 
         $custom = $this->customOpenGraph();
 
+        $metaTags = $this->doc->getHeadData()['metaTags'] ?? [];
+        $inMeta   = self::existingOpenGraph($metaTags, []);
+
         // Also counts for keys we have no value for: the Twitter block has to
         // describe the image that is really on the page.
-        $effective = self::existingOpenGraph($this->doc->getHeadData()['metaTags'] ?? [], $custom);
+        $effective = self::existingOpenGraph($metaTags, $custom);
 
         foreach ($og as $key => $value) {
             if (!$always) {
                 // only-if-missing guards the GUARDED keys against a value set
                 // earlier via setMetaData().
-                $existing = \in_array($key, self::GUARDED, true)
-                    ? trim((string) $this->doc->getMetaData($key, 'property'))
-                    : '';
+                $existing = \in_array($key, self::GUARDED, true) ? ($inMeta[$key] ?? '') : '';
 
                 // Also keep *any* og:* another extension already emitted as a raw
                 // custom <meta> tag (a component view using addCustomTag, e.g.
@@ -239,7 +240,8 @@ final class MetaWriter
     }
 
     /**
-     * Every og:* value on the page. A meta tag wins over a raw custom <meta>.
+     * Every og:* value on the page. A meta tag wins over a raw custom <meta>, and of
+     * the meta tags "property" wins over "name" (what setMetaData() uses by default).
      *
      * @param   array                  $metaTags  The 'metaTags' entry of the head data.
      * @param   array<string, string>  $custom    og:* present as raw custom tags.
@@ -252,11 +254,13 @@ final class MetaWriter
     {
         $found = array_map('trim', $custom);
 
-        foreach ($metaTags['property'] ?? [] as $key => $content) {
-            $content = trim((string) $content);
+        foreach (['name', 'property'] as $attribute) {
+            foreach ($metaTags[$attribute] ?? [] as $key => $content) {
+                $content = trim((string) $content);
 
-            if ($content !== '' && str_starts_with((string) $key, 'og:')) {
-                $found[$key] = $content;
+                if ($content !== '' && str_starts_with((string) $key, 'og:')) {
+                    $found[$key] = $content;
+                }
             }
         }
 
@@ -300,9 +304,11 @@ final class MetaWriter
         $custom   = $head['custom'] ?? [];
         $cleaned  = self::removeCustomOpenGraph($custom, $keys);
 
-        foreach (array_keys($metaTags['property'] ?? []) as $key) {
-            if (self::isReplaced(strtolower((string) $key), $keys)) {
-                unset($metaTags['property'][$key]);
+        foreach (['name', 'property'] as $attribute) {
+            foreach (array_keys($metaTags[$attribute] ?? []) as $key) {
+                if (self::isReplaced(strtolower((string) $key), $keys)) {
+                    unset($metaTags[$attribute][$key]);
+                }
             }
         }
 
@@ -390,7 +396,8 @@ final class MetaWriter
      */
     private static function openGraphKey(string $tag): ?string
     {
-        return preg_match('/\sproperty\s*=\s*(["\'])\s*(og:[a-z0-9_:.\-]+)\s*\1/i', $tag, $m)
+        // \s, not \b: "data-name" is not "name".
+        return preg_match('/\s(?:property|name)\s*=\s*(["\'])\s*(og:[a-z0-9_:.\-]+)\s*\1/i', $tag, $m)
             ? strtolower($m[2])
             : null;
     }
@@ -413,7 +420,8 @@ final class MetaWriter
     }
 
     /**
-     * Extracts the og:* properties from raw custom head chunks.
+     * Extracts the og:* properties from raw custom head chunks, whether a tag uses
+     * "property" or "name".
      *
      * The property name allows underscores and digits (og:site_name,
      * og:image:secure_url, og:locale:alternate).
