@@ -200,9 +200,9 @@ long or entity-polluted meta description cannot leak into the tag.
   `process()` skips every response with status >= 400, and `buildArticle()` emits
   nothing without access unless "Show Unauthorised Links" is on, in which case the
   body is left out of the image search.
-- **`tags()`** first reads whatever the model populated (`$item->tags->itemTags` or
-  `$item->tags`); if empty, runs a direct `#__contentitem_tag_map` + `#__tags` query for
-  `type_alias = 'com_content.article'`.
+- **`tags()`** runs a direct `#__contentitem_tag_map` + `#__tags` query for
+  `type_alias = 'com_content.article'`, restricted to published tags in the view levels
+  of the current user (the model does not fill `$item->tags`, only the view does).
 - **`category()`** and **`customFieldValue()`** are small direct queries
   (`#__categories`, `#__fields` + `#__fields_values`).
 - Every query path catches **`\RuntimeException`** — which concrete exception a broken /

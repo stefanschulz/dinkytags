@@ -92,43 +92,26 @@ final class ArticleLoader
     }
 
     /**
-     * Returns the titles of the tags assigned to an article.
+     * Returns the titles of the published tags of an article that the current user
+     * may see.
      *
-     * Prefers whatever the model already populated on $item->tags; falls back to a
-     * direct map query.
+     * The article model does not fill $item->tags (only the view does, on its own
+     * object), so the titles are queried here, with the filters the tag list on the
+     * page applies.
      *
-     * @param   object   $item  The loaded article item.
-     * @param   integer  $id    The article id (for the fallback query).
+     * @param   SiteApplication  $app  The site application.
+     * @param   integer          $id   The article id.
      *
      * @return  string[]
      *
      * @since   1.0.0
      */
-    public static function tags(object $item, int $id): array
+    public static function tags(SiteApplication $app, int $id): array
     {
-        $titles = [];
-
-        if (!empty($item->tags)) {
-            $collection = $item->tags->itemTags ?? $item->tags;
-
-            if (is_iterable($collection)) {
-                foreach ($collection as $tag) {
-                    $title = \is_object($tag) ? ($tag->title ?? null) : null;
-
-                    if (\is_string($title) && $title !== '') {
-                        $titles[] = $title;
-                    }
-                }
-            }
-        }
-
-        if ($titles !== []) {
-            return $titles;
-        }
-
         try {
-            $db    = Factory::getContainer()->get('DatabaseDriver');
-            $query = $db->getQuery(true)
+            $db     = Factory::getContainer()->get('DatabaseDriver');
+            $levels = $app->getIdentity()->getAuthorisedViewLevels();
+            $query  = $db->getQuery(true)
                 ->select($db->quoteName('t.title'))
                 ->from($db->quoteName('#__contentitem_tag_map', 'm'))
                 ->join(
@@ -137,6 +120,8 @@ final class ArticleLoader
                 )
                 ->where($db->quoteName('m.type_alias') . ' = ' . $db->quote('com_content.article'))
                 ->where($db->quoteName('m.content_item_id') . ' = :id')
+                ->where($db->quoteName('t.published') . ' = 1')
+                ->whereIn($db->quoteName('t.access'), $levels)
                 ->bind(':id', $id, ParameterType::INTEGER);
             $db->setQuery($query);
 

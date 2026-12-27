@@ -51,6 +51,8 @@ require_match "$article" '<meta property="og:type" content="article"' 'Single ar
 require_match "$article" '<meta property="og:title" content="FX Fulltext Image"' 'Article title is missing or wrong.'
 require_match "$article" '<meta property="og:image" content="http://dinkytags-ci\.localhost/images/fx-full\.jpg"' 'Article fulltext image was not selected.'
 require_match "$article" '<meta property="article:tag" content="Test Tag"' 'Article tag metadata is missing.'
+require_match "$article" '<meta property="article:tag" content="Second Tag"' 'Second article tag is missing.'
+require_count "$article" '<meta property="article:tag"' 2 'A guest must see the published, public tags only.'
 require_match "$article" '<meta name="twitter:card" content="summary_large_image"' 'Twitter card metadata is missing or wrong.'
 require_count "$article" '<meta property="og:image" content="[^"]+"' 1 'Article must emit exactly one og:image.'
 

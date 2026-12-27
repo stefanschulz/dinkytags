@@ -50,13 +50,20 @@ VALUES
  1, 2, @now, (SELECT id FROM jos_users WHERE username='admin' LIMIT 1), '', '2020-01-01 00:00:00', 0, @now,
  '{}', '{}', '{}', 1, 7, '', '', 2, 0, '{}', 0, '*', '');
 
--- One tag, mapped to article 1 (tests repeated article:tag output).
+-- Tags on article 1: two public ones (repeated article:tag output), one unpublished
+-- and one with access level "Registered", which guests must not see.
 INSERT IGNORE INTO jos_tags
 (id, parent_id, lft, rgt, level, path, title, alias, published, access, `language`, params, metadesc, metadata, images, urls, description, created_time, created_user_id, modified_time, note)
 VALUES
-(2, 1, 1, 2, 1, 'test-tag', 'Test Tag', 'test-tag', 1, 1, '*', '{}', '', '{}', '{}', '{}', '', @now, (SELECT id FROM jos_users WHERE username='admin' LIMIT 1), @now, '');
+(2, 1, 1, 2, 1, 'test-tag', 'Test Tag', 'test-tag', 1, 1, '*', '{}', '', '{}', '{}', '{}', '', @now, (SELECT id FROM jos_users WHERE username='admin' LIMIT 1), @now, ''),
+(3, 1, 3, 4, 1, 'second-tag', 'Second Tag', 'second-tag', 1, 1, '*', '{}', '', '{}', '{}', '{}', '', @now, (SELECT id FROM jos_users WHERE username='admin' LIMIT 1), @now, ''),
+(4, 1, 5, 6, 1, 'draft-tag', 'Draft Tag', 'draft-tag', 0, 1, '*', '{}', '', '{}', '{}', '{}', '', @now, (SELECT id FROM jos_users WHERE username='admin' LIMIT 1), @now, ''),
+(5, 1, 7, 8, 1, 'members-tag', 'Members Tag', 'members-tag', 1, 2, '*', '{}', '', '{}', '{}', '{}', '', @now, (SELECT id FROM jos_users WHERE username='admin' LIMIT 1), @now, '');
 
 INSERT IGNORE INTO jos_contentitem_tag_map
 (type_alias, core_content_id, content_item_id, tag_id, tag_date, type_id)
 VALUES
-('com_content.article', 1, 1, 2, @now, 1);
+('com_content.article', 1, 1, 2, @now, 1),
+('com_content.article', 1, 1, 3, @now, 1),
+('com_content.article', 1, 1, 4, @now, 1),
+('com_content.article', 1, 1, 5, @now, 1);

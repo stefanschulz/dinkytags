@@ -423,7 +423,7 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
                 'published' => $this->iso($item->publish_up ?? null),
                 'modified'  => $this->iso($item->modified ?? null),
                 'section'   => $section !== '' ? $section : null,
-                'tags'      => ArticleLoader::tags($item, $id),
+                'tags'      => ArticleLoader::tags($app, $id),
                 'author'    => $this->authorName($item),
             ];
         }

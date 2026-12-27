@@ -9,6 +9,7 @@ Locked articles no longer reveal their title, text or image to visitors without 
 
 ### Fixed
 - The "not authorised" page of a locked article no longer carries its title, text or image.
+- `article:tag` lists only published tags the visitor may see, not unpublished or restricted ones.
 
 ## [1.1.2] - 2026-11-07
 
