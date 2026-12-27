@@ -44,6 +44,8 @@ final class Text
         // strip_tags() removes the <script>/<style> tags but keeps their text
         // content - drop those blocks whole first.
         $text = preg_replace('#<(script|style)\b[^>]*>.*?</\1\s*>#is', ' ', $html) ?? $html;
+        // A line break separates words; strip_tags() would glue them together.
+        $text = preg_replace('/<br\b(?:[^>"\']++|"[^"]*"|\'[^\']*\')*+>/i', ' ', $text) ?? $text;
         $text = strip_tags($text);
         $text = preg_replace('/\{[^}]*\}/u', '', $text) ?? $text;
         $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');

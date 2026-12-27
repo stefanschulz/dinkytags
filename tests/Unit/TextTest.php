@@ -33,6 +33,9 @@ final class TextTest extends TestCase
             // ...but only the tags: two <p>s with nothing between them run together.
             // Editor output always has whitespace between blocks, so this stays theoretical.
             'adjacent blocks run together' => ['<p>one</p><p>two</p>', 'onetwo'],
+            'br separates words'           => ['<p>Erste Zeile<br>Zweite Zeile</p>', 'Erste Zeile Zweite Zeile'],
+            'self-closing br'              => ['one<br/>two<br />three', 'one two three'],
+            'br with attributes'           => ['one<BR class="x">two<br data-a=">" >three', 'one two three'],
             'blocks with a newline'        => ["<p>one</p>\n<p>two</p>", 'one two'],
 
             // ...but not the text inside <script>/<style>, so those blocks go first.
