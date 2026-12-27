@@ -206,6 +206,28 @@ final class MetaWriterTest extends TestCase
         );
     }
 
+    /**
+     * The image in force, its width if known, the expected card.
+     *
+     * @return  array<string, array{0: string, 1: int|null, 2: string}>
+     */
+    public static function cards(): array
+    {
+        return [
+            'no image'              => ['', null, 'summary'],
+            'no image, stray width' => ['', 1200, 'summary'],
+            'unknown size'          => ['https://cdn.example.com/a.jpg', null, 'summary_large_image'],
+            'wide enough'           => ['https://e.test/a.jpg', 300, 'summary_large_image'],
+            'small'                 => ['https://e.test/a.jpg', 299, 'summary'],
+        ];
+    }
+
+    #[DataProvider('cards')]
+    public function testTwitterCard(string $image, ?int $width, string $expected): void
+    {
+        $this->assertSame($expected, MetaWriter::twitterCard($image, $width));
+    }
+
     public function testNoCanonicalLink(): void
     {
         $this->assertSame('', MetaWriter::canonicalFromLinks(['/x.css' => ['relation' => 'stylesheet']]));

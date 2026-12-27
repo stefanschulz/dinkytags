@@ -290,8 +290,9 @@ widening of the spec, which lists it under the article block.
 Written whenever `emit_twitter=1` (no `override_mode` guard — the spec only guards the
 `og:` keys). Image, width and alt text are those in force on the page, whoever set them:
 `existingOpenGraph()` collects `og:*` from meta tags and raw `<meta>` tags, the plugin's
-own values go on top. `twitter:card` is `summary_large_image` when that image is ≥ 300 px
-wide **or its width is unknown** (remote image, or none published), else `summary`. `twitter:site` / `twitter:creator` get a leading `@` added if missing.
+own values go on top. `twitter:card` (`twitterCard()`) is `summary_large_image` when that
+image is ≥ 300 px wide **or its width is unknown** (remote image, or none published), else
+`summary` — also when there is no image at all. `twitter:site` / `twitter:creator` get a leading `@` added if missing.
 
 ### `og:locale`
 

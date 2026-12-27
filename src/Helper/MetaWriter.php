@@ -256,6 +256,26 @@ final class MetaWriter
     }
 
     /**
+     * The card type: the large one needs an image that is wide enough, or of
+     * unknown size.
+     *
+     * @param   string        $image  The image URL in force, '' for none.
+     * @param   integer|null  $width  Its width, null when unknown.
+     *
+     * @return  string  'summary_large_image' or 'summary'.
+     *
+     * @since   1.2.0
+     */
+    public static function twitterCard(string $image, ?int $width): string
+    {
+        if ($image === '') {
+            return 'summary';
+        }
+
+        return $width === null || $width >= self::LARGE_IMAGE_MIN_WIDTH ? 'summary_large_image' : 'summary';
+    }
+
+    /**
      * Takes another extension's tags off the page for the keys about to be written:
      * setMetaData() alone cannot replace a raw <meta> added with addCustomTag().
      *
@@ -503,10 +523,8 @@ final class MetaWriter
             $width = $data['image']['width'] ?? null;
         }
 
-        $card = ($width === null || $width >= self::LARGE_IMAGE_MIN_WIDTH) ? 'summary_large_image' : 'summary';
-
         $twitter = [
-            'twitter:card'        => $card,
+            'twitter:card'        => self::twitterCard($effImage, $width),
             'twitter:title'       => $effective['og:title'] ?? trim((string) ($data['title'] ?? '')),
             'twitter:description' => $effective['og:description'] ?? trim((string) ($data['description'] ?? '')),
         ];
