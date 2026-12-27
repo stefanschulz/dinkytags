@@ -82,6 +82,9 @@ final class TextTest extends TestCase
 
             // Cut lands on the last space inside the limit, not mid-word.
             'cut on a word boundary'         => ['the quick brown fox jumps', 12, "the quick\u{2026}"],
+            'limit right behind a word'      => ['the quick brown fox', 9, "the quick\u{2026}"],
+            'limit right behind a comma'     => ['alpha beta, gamma', 11, "alpha beta\u{2026}"],
+            'limit inside the first word'    => ['extraordinary', 5, "extra\u{2026}"],
             // Trailing punctuation is dropped so we never produce "word,…".
             'trailing comma is dropped'      => ['alpha beta, gamma delta', 12, "alpha beta\u{2026}"],
 

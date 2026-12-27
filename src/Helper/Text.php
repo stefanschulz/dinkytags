@@ -76,8 +76,10 @@ final class Text
     {
         $slice    = mb_substr($text, 0, $maxLength, 'UTF-8');
         $lastGap  = mb_strrpos($slice, ' ', 0, 'UTF-8');
+        $atGap    = mb_substr($text, $maxLength, 1, 'UTF-8') === ' ';
 
-        if ($lastGap !== false && $lastGap > 0) {
+        // With a space right behind the slice it ends on a whole word already.
+        if (!$atGap && $lastGap !== false && $lastGap > 0) {
             $slice = mb_substr($slice, 0, $lastGap, 'UTF-8');
         }
 
