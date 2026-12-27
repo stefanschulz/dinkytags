@@ -69,9 +69,8 @@ final class ImageResolver
             return ['url' => $value, 'width' => null, 'height' => null];
         }
 
-        // Local: treat as root-relative and make absolute via Uri::root() so it also
-        // works on subfolder installs.
-        $rel  = ltrim($value, '/');
+        // Local: make it relative to the site root, then absolute via Uri::root().
+        $rel  = self::relativePath($value, Uri::root(true));
         $size = self::localImageSize($rel);
 
         return [
@@ -79,6 +78,30 @@ final class ImageResolver
             'width'  => $size[0] ?? null,
             'height' => $size[1] ?? null,
         ];
+    }
+
+    /**
+     * Turns a local reference into a path relative to the site root.
+     *
+     * On a subfolder install the editor writes "/folder/images/x.jpg"; the folder is
+     * part of Uri::root() already and must not appear twice.
+     *
+     * @param   string  $value     The local reference.
+     * @param   string  $basePath  The site's base path, Uri::root(true); '' in the web root.
+     *
+     * @return  string  The path without a leading slash.
+     *
+     * @since   1.2.0
+     */
+    public static function relativePath(string $value, string $basePath): string
+    {
+        $prefix = rtrim($basePath, '/') . '/';
+
+        if (str_starts_with($value, $prefix)) {
+            $value = substr($value, \strlen($prefix));
+        }
+
+        return ltrim($value, '/');
     }
 
     /**

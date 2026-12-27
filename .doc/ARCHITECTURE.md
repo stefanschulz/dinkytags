@@ -186,6 +186,10 @@ Spec section 3.3, implemented literally, first hit wins:
 7. site logo — **only** if `fallback_to_logo=1` (off by default); otherwise no
    `og:image` at all. Never substitute the logo silently.
 
+`ImageResolver::resolve()` makes the chosen reference absolute. A local reference is first
+made relative to the site root (`relativePath()`): on a subfolder install the editor writes
+`/folder/images/x.jpg`, and the folder is part of `Uri::root()` already.
+
 ### Text excerpting — `Text::excerpt()`
 
 `HTMLHelper('content.prepare')` runs every content plugin and is far too heavy for a

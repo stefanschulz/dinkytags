@@ -62,6 +62,30 @@ final class ImageResolverTest extends TestCase
     }
 
     /**
+     * The local reference, the site's base path (Uri::root(true)), the expected path
+     * relative to the site root.
+     *
+     * @return  array<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function relativePaths(): array
+    {
+        return [
+            'subfolder install, path includes it' => ['/joomla/images/a.jpg', '/joomla', 'images/a.jpg'],
+            'relative path'                       => ['images/a.jpg', '/joomla', 'images/a.jpg'],
+            'root-relative without the folder'    => ['/images/a.jpg', '/joomla', 'images/a.jpg'],
+            'folder name is only a prefix'        => ['/joomlaimages/a.jpg', '/joomla', 'joomlaimages/a.jpg'],
+            'relative folder of the same name'    => ['joomla/a.jpg', '/joomla', 'joomla/a.jpg'],
+            'site in the web root'                => ['/images/a.jpg', '', 'images/a.jpg'],
+        ];
+    }
+
+    #[DataProvider('relativePaths')]
+    public function testRelativePath(string $value, string $basePath, string $expected): void
+    {
+        $this->assertSame($expected, ImageResolver::relativePath($value, $basePath));
+    }
+
+    /**
      * @return  array<string, array{0: string|null, 1: array{url:string,width:int|null,height:int|null}|null}>
      */
     public static function resolveCases(): array
