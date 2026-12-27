@@ -358,6 +358,11 @@ Every `PLG_SYSTEM_DINKYTAGS_PARAM_*` key referenced by the XML must exist in **b
 - **Joomla** 5.1+ and 6.x. Namespaced plugin only (`services/provider.php` +
   `SubscriberInterface`), no legacy `JPlugin`. Functionally verified on 5.4.x and
   **6.1.3** (see Testing).
+- **To do before Joomla 7**: `services/provider.php` still calls
+  `new DinkyTags($dispatcher, $config)`. Passing the dispatcher is deprecated and ends with
+  7.0, but `new DinkyTags($config)` only works from Joomla **5.3.0** on: 5.1 and 5.2 require
+  the dispatcher as first argument (`CMSPlugin::__construct()`). Switch the call when 5.3
+  becomes the minimum version.
 - `build.xml`'s `targetplatform` regex (`(5.(1|2|3|4|5)|6.(0|1|2|3))`) is the **single
   source of truth** for what the update server advertises. It does not gate
   installation; keep it in sync by hand when a new Joomla minor ships.
