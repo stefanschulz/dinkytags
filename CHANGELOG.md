@@ -19,6 +19,7 @@ Locked articles no longer reveal their title, text or image to visitors without 
 - The Twitter card now follows the image, width and alt text another extension has set.
 - Pages without any image use the small Twitter card `summary`.
 - "Last-resort logo image" now works on every page, not only on single articles.
+- A category whose description is only an image now gets the site description.
 - Another extension's tags written as `name="og:…"` now count as present, so they are not doubled.
 - An `og:type` or `og:url` set by another extension is kept unless "Overwrite existing tags" is on; a kept type other than `article` gets no `article:*` tags.
 

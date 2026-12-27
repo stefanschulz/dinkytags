@@ -451,7 +451,12 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
         }
 
         $title        = trim((string) ($category->title ?? '')) ?: $this->pageTitle($app, $doc);
-        $description   = trim((string) ($category->description ?? ''));
+        $description  = (string) ($category->description ?? '');
+
+        // Judge the text, not the HTML: an image alone is no description.
+        if (Text::excerpt($description, $this->descriptionLength()) === '') {
+            $description = $this->siteDescription($app);
+        }
         $categoryImage = $this->categoryImage($category->params ?? null);
         if ($categoryImage !== null) {
             $this->log[] = 'image source: category image';
@@ -459,11 +464,7 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
 
         $imageRaw = $categoryImage ?? $this->fallbackImage($app);
 
-        return $this->buildSimple(
-            $title,
-            $description !== '' ? $description : $this->siteDescription($app),
-            $imageRaw
-        );
+        return $this->buildSimple($title, $description, $imageRaw);
     }
 
     /**
