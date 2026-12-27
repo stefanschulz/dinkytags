@@ -457,7 +457,9 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
         if (Text::excerpt($description, $this->descriptionLength()) === '') {
             $description = $this->siteDescription($app);
         }
+
         $categoryImage = $this->categoryImage($category->params ?? null);
+
         if ($categoryImage !== null) {
             $this->log[] = 'image source: category image';
         }

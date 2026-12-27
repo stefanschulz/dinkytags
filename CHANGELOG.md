@@ -5,31 +5,32 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Locked articles no longer reveal their title, text or image to visitors without access.
+Social previews no longer expose locked articles, hidden tags or hidden authors. Images, the front page and tags set by other extensions are handled more reliably.
+
+### Changed
+- An `og:type` or `og:url` set by another extension is kept unless "Overwrite existing tags" is on; a kept type other than `article` gets no `article:*` tags.
+- Another extension's tags written as `name="og:…"` now count as present, so they are not doubled.
+- `article:author` is left out when the article page hides the author.
+- Unticking all views in "Handle these views" now takes effect; a site saved that way gets no tags until a view is ticked.
 
 ### Fixed
 - The "not authorised" page of a locked article no longer carries its title, text or image.
-- `article:tag` lists only published tags the visitor may see, not unpublished or restricted ones.
-- `og:url` is no longer escaped twice (and keeps no tracking parameters) when the SEF plugin has a domain set.
-- Unticking all views in "Handle these views" is saved now instead of switching all of them on again.
-- `article:author` is left out when the article page hides the author.
+- `article:tag` lists only published tags the visitor may see.
+- A custom image field that is unpublished or restricted is no longer used for visitors who may not see it.
 - A category blog or contact as front page is detected as home; archive and category overview pages no longer are.
-- The image search in the article text skips `data:` images and commented-out ones and no longer mistakes `data-src` for `src`.
-- On a subfolder install, an image path that already contains the folder no longer gets it twice.
+- `og:url` is no longer escaped twice (and keeps no tracking parameters) when the SEF plugin has a domain set.
 - With "Overwrite existing tags" on, another extension's raw tag is replaced instead of appearing next to ours.
-- The Twitter card now follows the image, width and alt text another extension has set.
+- The Twitter card follows the image, width and alt text another extension has set.
 - Pages without any image use the small Twitter card `summary`.
-- "Last-resort logo image" now works on every page, not only on single articles.
-- A category whose description is only an image now gets the site description.
+- "Last-resort logo image" works on every page, not only on single articles.
+- The image search in the article text skips `data:` and commented-out images and no longer mistakes `data-src` for `src`.
+- On a subfolder install, an image path that already contains the folder no longer gets it twice.
+- Image URLs with spaces or umlauts are percent-encoded, and encoded references get their width and height again.
+- A category whose description is only an image gets the site description.
 - Words separated by a line break no longer run together in descriptions.
 - A description cut exactly at the end of a word keeps that word.
 - The German plugin description in the extension manager uses proper umlauts.
-- The help text of "Home page image" and the README say that a single article as front page keeps its own data.
-- The help text of "Parameters to strip" and the docs say that only exact names work, no wildcards.
-- Image URLs with spaces or umlauts are percent-encoded, and encoded references get their width and height again.
-- A custom image field that is unpublished or restricted is no longer used for visitors who may not see it.
-- Another extension's tags written as `name="og:…"` now count as present, so they are not doubled.
-- An `og:type` or `og:url` set by another extension is kept unless "Overwrite existing tags" is on; a kept type other than `article` gets no `article:*` tags.
+- The help texts of "Home page image" and "Parameters to strip" name what they do not cover.
 
 ## [1.1.2] - 2026-11-07
 
