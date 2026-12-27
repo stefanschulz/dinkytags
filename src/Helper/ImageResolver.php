@@ -54,7 +54,8 @@ final class ImageResolver
         // Strip Joomla's image-attributes suffix: "images/x.jpg#joomlaImage://...".
         $value = trim(explode('#', $value, 2)[0]);
 
-        if ($value === '') {
+        // An inline data: URI is no shareable address.
+        if ($value === '' || stripos($value, 'data:') === 0) {
             return null;
         }
 
@@ -81,7 +82,9 @@ final class ImageResolver
     }
 
     /**
-     * Finds the first <img src="..."> in the given HTML chunks, in order.
+     * Finds the first usable <img src="..."> in the given HTML chunks, in order.
+     * Commented-out images, empty values and data: URIs are passed over; "data-src"
+     * and the like are not taken for "src".
      *
      * @param   string  ...$htmlChunks  HTML fragments to scan (e.g. fulltext, introtext).
      *
@@ -92,8 +95,16 @@ final class ImageResolver
     public static function firstImageSrc(string ...$htmlChunks): ?string
     {
         foreach ($htmlChunks as $html) {
-            if ($html !== '' && preg_match('/<img[^>]+src=["\']([^"\']+)["\']/i', $html, $m)) {
-                return html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
+            $html = (string) preg_replace('/<!--.*?-->/s', '', $html);
+
+            preg_match_all('/<img\b[^>]*?\ssrc\s*=\s*(["\'])(.*?)\1/is', $html, $matches);
+
+            foreach ($matches[2] as $src) {
+                $src = trim(html_entity_decode($src, ENT_QUOTES, 'UTF-8'));
+
+                if ($src !== '' && stripos($src, 'data:') !== 0) {
+                    return $src;
+                }
             }
         }
 

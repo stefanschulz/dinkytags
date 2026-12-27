@@ -180,7 +180,7 @@ Spec section 3.3, implemented literally, first hit wins:
 3. custom field named by `image_custom_field` (media-field JSON `{"imagefile":...}` or a
    bare path, both handled)
 4. first `<img src>` in `fulltext`, then `introtext` (raw regex, no content-plugin
-   expansion)
+   expansion); commented-out images, empty values and `data:` URIs are passed over
 5. category param image (`#__categories.params.image` of the article's category)
 6. `default_image`
 7. site logo — **only** if `fallback_to_logo=1` (off by default); otherwise no

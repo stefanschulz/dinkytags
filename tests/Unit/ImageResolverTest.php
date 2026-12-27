@@ -42,6 +42,14 @@ final class ImageResolverTest extends TestCase
             // The src attribute is HTML-decoded (query separators, entities).
             'entity-decoded src'           => [['<img src="p.php?a=1&amp;b=2">'], 'p.php?a=1&b=2'],
 
+            'data URI is passed over'      => [['<img src="data:image/png;base64,iVBO"><img src="a.jpg">'], 'a.jpg'],
+            'only a data URI in a chunk'   => [['<img src="DATA:image/gif;base64,R0lG">', '<img src="b.jpg">'], 'b.jpg'],
+            'data-src is not src'          => [['<img src="images/a.jpg" data-src="images/b.png">'], 'images/a.jpg'],
+            'lazy image without src'       => [['<img data-src="b.png"><img src="a.jpg">'], 'a.jpg'],
+            'commented-out image'          => [["<!--\n<img src=\"b.png\">\n--><img src=\"a.jpg\">"], 'a.jpg'],
+            'empty src is passed over'     => [['<img src=""><img src="a.jpg">'], 'a.jpg'],
+            'other quote inside the value' => [['<img src="it\'s.jpg">'], "it's.jpg"],
+
             'no image anywhere'            => [['<p>text</p>', 'more <b>text</b>'], null],
             'no chunks at all'            => [[], null],
         ];
@@ -65,6 +73,7 @@ final class ImageResolverTest extends TestCase
             'empty is nothing'            => ['', $none],
             'whitespace is nothing'      => ['   ', $none],
             'only the # suffix'          => ['#joomlaImage://x', $none],
+            'data URI is nothing'        => ['data:image/png;base64,iVBORw0KGgo=', $none],
 
             'plain remote url'           => [
                 'https://cdn.example.com/og.png',

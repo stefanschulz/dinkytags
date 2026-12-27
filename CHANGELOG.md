@@ -13,6 +13,7 @@ Locked articles no longer reveal their title, text or image to visitors without 
 - `og:url` is no longer escaped twice (and keeps no tracking parameters) when the SEF plugin has a domain set.
 - Unticking all views in "Handle these views" is saved now instead of switching all of them on again.
 - A category blog or contact as front page is detected as home; archive and category overview pages no longer are.
+- The image search in the article text skips `data:` images and commented-out ones and no longer mistakes `data-src` for `src`.
 
 ## [1.1.2] - 2026-11-07
 
