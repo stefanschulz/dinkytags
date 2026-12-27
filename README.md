@@ -55,7 +55,8 @@ locked article; the tags then describe that teaser and never take an image from 
 
 **Tags**
 
-- **Handle these views** (`enabled_views`) — tick the contexts that should get tags.
+- **Handle these views** (`enabled_views`) — tick the contexts that should get tags; with
+  none ticked, no page gets any.
 - **Default image** (`default_image`) — site-wide fallback share image, ideally
   1200×630. Empty ⇒ no `og:image` rather than a placeholder.
 - **Home page image** (`home_image`) — overrides the default on the home page only.

@@ -280,19 +280,7 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
      */
     private function viewEnabled(string $context): bool
     {
-        $params = $this->params->toArray();
-
-        // Never saved -> handle every context; saved (even with everything
-        // unticked) -> honour exactly what was ticked.
-        $enabled = \array_key_exists('enabled_views', $params)
-            ? $params['enabled_views']
-            : ContextDetector::CONTEXTS;
-
-        if (\is_string($enabled)) {
-            $enabled = $enabled === '' ? [] : explode(',', $enabled);
-        }
-
-        return \in_array($context, array_map('trim', (array) $enabled), true);
+        return \in_array($context, ContextDetector::enabledViews($this->params->toArray()), true);
     }
 
     /**

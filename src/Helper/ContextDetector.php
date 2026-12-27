@@ -34,6 +34,35 @@ final class ContextDetector
     public const CONTEXTS = ['article', 'category', 'featured', 'home', 'other'];
 
     /**
+     * The contexts the stored plugin params switch on.
+     *
+     * With nothing ticked the form saves [''] (see Field\ViewsField). Up to 1.1.2
+     * the key was missing in that case, so a missing key only means "everything"
+     * when no params are stored at all: a fresh install always stores it.
+     *
+     * @param   array  $params  The plugin params.
+     *
+     * @return  string[]  A subset of self::CONTEXTS.
+     *
+     * @since   1.2.0
+     */
+    public static function enabledViews(array $params): array
+    {
+        if (!\array_key_exists('enabled_views', $params)) {
+            return $params === [] ? self::CONTEXTS : [];
+        }
+
+        $views = $params['enabled_views'];
+
+        // A fresh install stores the manifest default as a comma list.
+        if (\is_string($views)) {
+            $views = explode(',', $views);
+        }
+
+        return array_values(array_intersect(self::CONTEXTS, array_map('trim', (array) $views)));
+    }
+
+    /**
      * Returns the context for the current request.
      *
      * The com_content view is honoured first, so an article or category reached

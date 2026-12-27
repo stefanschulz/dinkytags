@@ -33,6 +33,7 @@ dinkytags/
 ├── dinkytags.xml                     # Manifest: namespace, files, the full parameter form, update server
 ├── services/provider.php             # DI: registers the plugin as PluginInterface
 ├── src/Extension/DinkyTags.php        # Orchestration: event, skip chain, per-context payload builders, debug comment
+├── src/Field/ViewsField.php           # "Handle these views" checkboxes that can be saved with nothing ticked
 ├── src/Helper/ContextDetector.php     # Request -> 'article' | 'category' | 'featured' | 'home' | 'other'
 ├── src/Helper/ArticleLoader.php       # com_content data access: article model, tags, category row, custom-field value
 ├── src/Helper/ImageResolver.php       # Raw image reference -> absolute URL (+ dimensions for local files)
@@ -121,6 +122,12 @@ menu-less article as `home` — caught by the Phase 10 Docker pass. The guard al
 `null`, not `0`, for a missing key, and `null === 0` is false.
 
 `CONTEXTS` (the public constant) is also the default for the `enabled_views` parameter.
+
+`enabledViews($params)` turns the stored value into the list of active contexts. Browsers
+omit unticked checkboxes, so `Field\ViewsField` submits an extra empty entry: with nothing
+ticked `[""]` is saved. Up to 1.1.2 the key was missing in that case; a missing key
+therefore means "all" only when no params are stored at all. The form field applies the
+same rule, so it shows what the site does.
 
 ---
 
@@ -299,7 +306,7 @@ Two fieldsets: `basic` (`Tags`) and `advanced`.
 
 | Param | Type | Default | Consumed in |
 |---|---|---|---|
-| `enabled_views` | checkboxes | `article,category,featured,home,other` | `DinkyTags::viewEnabled()` |
+| `enabled_views` | views (checkboxes) | `article,category,featured,home,other` | `DinkyTags::viewEnabled()` |
 | `default_image` | media | – | payload builders |
 | `home_image` | media | – | `buildHome()` |
 | `description_source` | radio | `metadesc-first` | `buildArticle()` |
