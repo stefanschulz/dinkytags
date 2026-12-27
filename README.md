@@ -87,6 +87,7 @@ locked article; the tags then describe that teaser and never take an image from 
   template logo as `og:image` if a page has no image and no default.
 - **Strip query parameters** (`strip_query_params_enable`) — on by default; removes the
   keys in **Parameters to strip** (`strip_query_params`) from `og:url` (tracking params).
+  List exact names; wildcards such as `utm_*` are not supported.
   Order and encoding of the rest are preserved; the path is untouched. Turn the switch off
   to leave `og:url` untouched — emptying the list alone falls back to the default.
 - **Skip certain components** (`exclude_components_enable`) — on by default; on pages of the

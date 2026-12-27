@@ -340,7 +340,7 @@ Two fieldsets: `basic` (`Tags`) and `advanced`.
 | `override_mode` | radio | `only-if-missing` | `MetaWriter::applyProperties()` |
 | `fallback_to_logo` | radio (1/0) | `0` | `resolveArticleImage()` step 7 |
 | `strip_query_params_enable` | radio (1/0) | `1` | `MetaWriter::stripQueryParams()` gate |
-| `strip_query_params` | textarea | `utm_*,fbclid,gclid,mc_cid,mc_eid` | `MetaWriter::stripQueryParams()` |
+| `strip_query_params` | textarea | `utm_source,utm_medium,utm_campaign,utm_term,utm_content,fbclid,gclid,mc_cid,mc_eid` (exact names, no wildcards) | `MetaWriter::stripQueryParams()` |
 | `exclude_components_enable` | radio (1/0) | `1` | `DinkyTags::process()` skip chain gate |
 | `excluded_components` | text | `com_icagenda` | `DinkyTags::process()` skip chain |
 | `excluded_menu_items` | menuitem (multi) | – | `DinkyTags::process()` skip chain |
