@@ -49,13 +49,21 @@ final class MetaWriter
      * og:* keys that override_mode=only-if-missing must not overwrite when another
      * extension has already set them (via setMetaData() or a raw custom <meta>).
      *
-     * The spec names og:title / og:description / og:image; og:site_name and
-     * og:locale are guarded the same way so a component that already describes the
-     * page identity is left fully intact.
+     * The spec names og:title / og:description / og:image; the type, URL, site name
+     * and locale are guarded the same way so a component that already describes the
+     * page is left fully intact.
      *
      * @since  1.0.0
      */
-    private const GUARDED = ['og:title', 'og:description', 'og:image', 'og:site_name', 'og:locale'];
+    private const GUARDED = [
+        'og:type',
+        'og:title',
+        'og:description',
+        'og:url',
+        'og:image',
+        'og:site_name',
+        'og:locale',
+    ];
 
     /**
      * og:image side-channel keys that only make sense next to our own og:image.
@@ -113,7 +121,7 @@ final class MetaWriter
     public function write(array $data): array
     {
         $effective = $this->applyProperties($this->collectOpenGraph($data));
-        $this->writeArticleMeta($data);
+        $this->writeArticleMeta($data, $effective['og:type'] ?? '');
         $this->writeTwitter($data, $effective);
 
         return $this->decisions;
@@ -444,13 +452,14 @@ final class MetaWriter
     /**
      * Writes fb:app_id (if set) and, for articles, the article:* block.
      *
-     * @param   array  $data  The payload.
+     * @param   array   $data  The payload.
+     * @param   string  $type  The og:type in force, which may be another extension's.
      *
      * @return  void
      *
      * @since   1.0.0
      */
-    private function writeArticleMeta(array $data): void
+    private function writeArticleMeta(array $data, string $type): void
     {
         $fbAppId = trim((string) $this->params->get('fb_app_id', ''));
 
@@ -459,7 +468,7 @@ final class MetaWriter
             $this->decisions[] = 'set fb:app_id';
         }
 
-        if (($data['type'] ?? '') !== 'article' || empty($data['article'])) {
+        if ($type !== 'article' || empty($data['article'])) {
             return;
         }
 

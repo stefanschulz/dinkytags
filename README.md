@@ -78,8 +78,9 @@ locked article; the tags then describe that teaser and never take an image from 
 **Advanced**
 
 - **When a tag already exists** (`override_mode`) — `only-if-missing` (default) leaves a
-  pre-existing `og:title` / `og:description` / `og:image` / `og:site_name` / `og:locale`
-  untouched (whether another extension set it via the document API or as a raw `<meta>`
+  pre-existing `og:type` / `og:title` / `og:description` / `og:url` / `og:image` /
+  `og:site_name` / `og:locale` untouched (with a kept `og:type` other than `article`, no
+  `article:*` tags are added) (whether another extension set it via the document API or as a raw `<meta>`
   tag); `always` replaces it: the other extension's tag for the same key is removed (with
   `og:image` also its `og:image:*` details), everything else it added stays.
 - **Last-resort logo image** (`fallback_to_logo`) — off by default; when on, uses the

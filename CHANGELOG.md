@@ -18,6 +18,7 @@ Locked articles no longer reveal their title, text or image to visitors without 
 - With "Overwrite existing tags" on, another extension's raw tag is replaced instead of appearing next to ours.
 - The Twitter card now follows the image, width and alt text another extension has set.
 - Pages without any image use the small Twitter card `summary`.
+- An `og:type` or `og:url` set by another extension is kept unless "Overwrite existing tags" is on; a kept type other than `article` gets no `article:*` tags.
 
 ## [1.1.2] - 2026-11-07
 

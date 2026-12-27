@@ -258,15 +258,15 @@ with no description emits no empty `og:description`.
 ### Deduplication / `override_mode`
 
 - `only-if-missing` (default): before writing a **guarded** key
-  (`MetaWriter::GUARDED` = `og:title` / `og:description` / `og:image` / `og:site_name` /
-  `og:locale`), check `$doc->getMetaData($k, 'property')` — if already non-empty, keep the
+  (`MetaWriter::GUARDED` = `og:type` / `og:title` / `og:description` / `og:url` /
+  `og:image` / `og:site_name` / `og:locale`), check `$doc->getMetaData($k, 'property')` — if already non-empty, keep the
   existing value. Any og:* key another extension emitted as a raw custom `<meta>` (see
   `customOpenGraph()`) is kept the same way, guarded or not. When `og:image` is kept from
   elsewhere, `og:image:width/height/alt` are skipped too (they would describe the wrong
   image), and `twitter:image` follows the effective value.
   - The spec (§3.7) names only `og:image` / `og:title` / `og:description` for the
-    `getMetaData()` check; `og:site_name` / `og:locale` are guarded on top of that so a
-    component that already set the page identity is left fully intact.
+    `getMetaData()` check; `og:type`, `og:url`, `og:site_name` and `og:locale` are guarded
+    on top of that so a component that already described the page is left fully intact.
 - `always`: the plugin's value replaces the other one. `setMetaData()` cannot replace a
   raw `<meta>`, so `removeForeignOpenGraph()` first takes out exactly the tags of the keys
   about to be written (with `og:image` also every `og:image:*`), from `metaTags` and from
@@ -277,7 +277,8 @@ with no description emits no empty `og:description`.
 
 ### `article:*` and `fb:app_id`
 
-Only for `type=article` with `emit_article_meta=1`: `article:published_time`,
+Only when the `og:type` in force is `article` (a kept foreign type such as `event` gets
+none; `fb:app_id` is not affected) and `emit_article_meta=1`: `article:published_time`,
 `article:modified_time` (ISO-8601 from `publish_up` / `modified`), `article:section`,
 `article:author`. `article:tag` is emitted **once per tag** via `addCustomTag` (Joomla's
 `setMetaData` overwrites by key and cannot repeat); a `static` flag guards against a
