@@ -186,6 +186,9 @@ Spec section 3.3, implemented literally, first hit wins:
 7. site logo — **only** if `fallback_to_logo=1` (off by default); otherwise no
    `og:image` at all. Never substitute the logo silently.
 
+Steps 6 and 7 (default image, else logo, else none) are `fallbackImage()`, which ends the
+image chain of every context, not only of articles.
+
 `ImageResolver::resolve()` makes the chosen reference absolute. A local reference is first
 made relative to the site root (`relativePath()`): on a subfolder install the editor writes
 `/folder/images/x.jpg`, and the folder is part of `Uri::root()` already.

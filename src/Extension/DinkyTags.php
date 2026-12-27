@@ -305,12 +305,12 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
             'featured' => $this->buildSimple(
                 $this->menuTitle($app) ?: $this->pageTitle($app, $doc),
                 $this->siteDescription($app),
-                $this->params->get('default_image')
+                $this->fallbackImage($app)
             ),
             default    => $this->buildSimple(
                 $this->pageTitle($app, $doc),
                 (string) $doc->getDescription() !== '' ? (string) $doc->getDescription() : $this->siteDescription($app),
-                $this->params->get('default_image')
+                $this->fallbackImage($app)
             ),
         };
     }
@@ -368,7 +368,7 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
             return $this->buildSimple(
                 $this->pageTitle($app, $doc),
                 $this->siteDescription($app),
-                $this->params->get('default_image')
+                $this->fallbackImage($app)
             );
         }
 
@@ -446,15 +446,18 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
             return $this->buildSimple(
                 $this->pageTitle($app, $doc),
                 $this->siteDescription($app),
-                $this->params->get('default_image')
+                $this->fallbackImage($app)
             );
         }
 
         $title        = trim((string) ($category->title ?? '')) ?: $this->pageTitle($app, $doc);
         $description   = trim((string) ($category->description ?? ''));
         $categoryImage = $this->categoryImage($category->params ?? null);
-        $imageRaw      = $categoryImage ?? (trim((string) $this->params->get('default_image', '')) ?: null);
-        $this->log[]   = 'image source: ' . ($categoryImage !== null ? 'category image' : 'plugin default_image');
+        if ($categoryImage !== null) {
+            $this->log[] = 'image source: category image';
+        }
+
+        $imageRaw = $categoryImage ?? $this->fallbackImage($app);
 
         return $this->buildSimple(
             $title,
@@ -476,7 +479,7 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
     private function buildHome(SiteApplication $app, HtmlDocument $doc): array
     {
         $homeImage = trim((string) $this->params->get('home_image', ''));
-        $imageRaw  = $homeImage !== '' ? $homeImage : (trim((string) $this->params->get('default_image', '')) ?: null);
+        $imageRaw  = $homeImage !== '' ? $homeImage : $this->fallbackImage($app);
 
         return $this->buildSimple(
             trim((string) $app->get('sitename', '')) ?: $this->pageTitle($app, $doc),
@@ -552,6 +555,21 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
             }
         }
 
+        return $this->fallbackImage($app);
+    }
+
+    /**
+     * The last resort in every context: the default image, else the site logo when
+     * "Last-resort logo image" is on, else no image.
+     *
+     * @param   SiteApplication  $app  The site application.
+     *
+     * @return  string|null
+     *
+     * @since   1.2.0
+     */
+    private function fallbackImage(SiteApplication $app): ?string
+    {
         $default = trim((string) $this->params->get('default_image', ''));
 
         if ($default !== '') {
