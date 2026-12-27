@@ -16,7 +16,7 @@ Social previews no longer expose locked articles, hidden tags or hidden authors.
 ### Fixed
 - The "not authorised" page of a locked article no longer carries its title, text or image.
 - `article:tag` lists only published tags the visitor may see.
-- A custom image field that is unpublished or restricted is no longer used for visitors who may not see it.
+- A custom image field that is unpublished or restricted, itself or through its field group, is no longer used for visitors who may not see it.
 - A category blog or contact as front page is detected as home; archive and category overview pages no longer are.
 - `og:url` is no longer escaped twice (and keeps no tracking parameters) when the SEF plugin has a domain set.
 - With "Overwrite existing tags" on, another extension's raw tag is replaced instead of appearing next to ours.

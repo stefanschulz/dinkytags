@@ -194,11 +194,20 @@ final class ArticleLoader
                     'INNER',
                     $db->quoteName('#__fields_values', 'fv') . ' ON ' . $db->quoteName('fv.field_id') . ' = ' . $db->quoteName('f.id')
                 )
+                ->join(
+                    'LEFT',
+                    $db->quoteName('#__fields_groups', 'g') . ' ON ' . $db->quoteName('g.id') . ' = ' . $db->quoteName('f.group_id')
+                )
                 ->where($db->quoteName('f.context') . ' = ' . $db->quote('com_content.article'))
                 ->where($db->quoteName('f.name') . ' = :name')
                 ->where($db->quoteName('fv.item_id') . ' = :id')
                 ->where($db->quoteName('f.state') . ' = 1')
                 ->whereIn($db->quoteName('f.access'), $levels)
+                // A field in a group is only shown if the group is published and visible too.
+                ->where(
+                    '(' . $db->quoteName('f.group_id') . ' = 0 OR (' . $db->quoteName('g.state') . ' = 1 AND '
+                    . $db->quoteName('g.access') . ' IN (' . implode(',', array_map('intval', $levels)) . ')))'
+                )
                 ->bind(':name', $fieldName)
                 ->bind(':id', $articleId)
                 ->setLimit(1);
