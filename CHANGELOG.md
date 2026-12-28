@@ -5,6 +5,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+_No changes yet._
+
+## [1.2.0] - 2026-12-28
+
 Social previews no longer expose locked articles, hidden tags or hidden authors. Images, the front page and tags set by other extensions are handled more reliably.
 
 ### Changed
