@@ -49,13 +49,21 @@ final class MetaWriter
      * og:* keys that override_mode=only-if-missing must not overwrite when another
      * extension has already set them (via setMetaData() or a raw custom <meta>).
      *
-     * The spec names og:title / og:description / og:image; og:site_name and
-     * og:locale are guarded the same way so a component that already describes the
-     * page identity is left fully intact.
+     * The spec names og:title / og:description / og:image; the type, URL, site name
+     * and locale are guarded the same way so a component that already describes the
+     * page is left fully intact.
      *
      * @since  1.0.0
      */
-    private const GUARDED = ['og:title', 'og:description', 'og:image', 'og:site_name', 'og:locale'];
+    private const GUARDED = [
+        'og:type',
+        'og:title',
+        'og:description',
+        'og:url',
+        'og:image',
+        'og:site_name',
+        'og:locale',
+    ];
 
     /**
      * og:image side-channel keys that only make sense next to our own og:image.
@@ -63,6 +71,18 @@ final class MetaWriter
      * @since  1.0.0
      */
     private const IMAGE_DEPENDENTS = ['og:image:width', 'og:image:height', 'og:image:alt'];
+
+    /**
+     * Scripts, styles and comments may quote a tag without containing one.
+     */
+    private const QUOTING_BLOCK = '#(<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->)#is';
+
+    /**
+     * A <meta> tag; ">" inside a quoted attribute value does not end it.
+     *
+     * @since  1.2.0
+     */
+    private const META_TAG = '/<meta\b(?:[^>"\']++|"[^"]*"|\'[^\']*\')*+>/i';
 
     /**
      * Guards the repeated article:tag output against a double run within one request.
@@ -105,10 +125,9 @@ final class MetaWriter
      */
     public function write(array $data): array
     {
-        $custom    = $this->customOpenGraph();
-        $effective = $this->applyProperties($this->collectOpenGraph($data), $custom);
-        $this->writeArticleMeta($data);
-        $this->writeTwitter($data, $effective, $custom);
+        $effective = $this->applyProperties($this->collectOpenGraph($data));
+        $this->writeArticleMeta($data, $effective['og:type'] ?? '');
+        $this->writeTwitter($data, $effective);
 
         return $this->decisions;
     }
@@ -158,29 +177,37 @@ final class MetaWriter
 
     /**
      * Writes the og:* map, honouring override_mode, and returns the values that are
-     * effectively in force afterwards (ours, or a kept pre-existing one).
+     * in force on the page afterwards: ours, and whatever else is there.
      *
-     * @param   array<string, string>  $og      The og:* map.
-     * @param   array<string, string>  $custom  og:* already present as custom tags.
+     * @param   array<string, string>  $og  The og:* map.
      *
      * @return  array<string, string>
      *
      * @since   1.0.0
      */
-    private function applyProperties(array $og, array $custom): array
+    private function applyProperties(array $og): array
     {
-        $always        = (string) $this->params->get('override_mode', 'only-if-missing') === 'always';
-        $custom        = $always ? [] : $custom;
-        $effective     = [];
+        $always         = (string) $this->params->get('override_mode', 'only-if-missing') === 'always';
         $keepOtherImage = false;
+
+        if ($always) {
+            $this->removeForeignOpenGraph(array_keys($og));
+        }
+
+        $custom = $this->customOpenGraph();
+
+        $metaTags = $this->doc->getHeadData()['metaTags'] ?? [];
+        $inMeta   = self::existingOpenGraph($metaTags, []);
+
+        // Also counts for keys we have no value for: the Twitter block has to
+        // describe the image that is really on the page.
+        $effective = self::existingOpenGraph($metaTags, $custom);
 
         foreach ($og as $key => $value) {
             if (!$always) {
                 // only-if-missing guards the GUARDED keys against a value set
                 // earlier via setMetaData().
-                $existing = \in_array($key, self::GUARDED, true)
-                    ? trim((string) $this->doc->getMetaData($key, 'property'))
-                    : '';
+                $existing = \in_array($key, self::GUARDED, true) ? ($inMeta[$key] ?? '') : '';
 
                 // Also keep *any* og:* another extension already emitted as a raw
                 // custom <meta> tag (a component view using addCustomTag, e.g.
@@ -204,12 +231,174 @@ final class MetaWriter
                 continue;
             }
 
+            // Width or alt found for an image we are about to replace do not apply.
+            if ($key === 'og:image') {
+                $effective = array_diff_key($effective, array_flip(self::IMAGE_DEPENDENTS));
+            }
+
             $this->doc->setMetaData($key, $value, 'property');
             $effective[$key]  = $value;
             $this->decisions[] = 'set ' . $key;
         }
 
         return $effective;
+    }
+
+    /**
+     * Every og:* value on the page. A meta tag wins over a raw custom <meta>, and of
+     * the meta tags "property" wins over "name" (what setMetaData() uses by default).
+     *
+     * @param   array                  $metaTags  The 'metaTags' entry of the head data.
+     * @param   array<string, string>  $custom    og:* present as raw custom tags.
+     *
+     * @return  array<string, string>  Empty values are left out.
+     *
+     * @since   1.2.0
+     */
+    public static function existingOpenGraph(array $metaTags, array $custom): array
+    {
+        $found = array_map('trim', $custom);
+
+        foreach (['name', 'property'] as $attribute) {
+            foreach ($metaTags[$attribute] ?? [] as $key => $content) {
+                $content = trim((string) $content);
+
+                if ($content !== '' && str_starts_with((string) $key, 'og:')) {
+                    $found[$key] = $content;
+                }
+            }
+        }
+
+        return array_filter($found, 'strlen');
+    }
+
+    /**
+     * The card type: the large one needs an image that is wide enough, or of
+     * unknown size.
+     *
+     * @param   string        $image  The image URL in force, '' for none.
+     * @param   integer|null  $width  Its width, null when unknown.
+     *
+     * @return  string  'summary_large_image' or 'summary'.
+     *
+     * @since   1.2.0
+     */
+    public static function twitterCard(string $image, ?int $width): string
+    {
+        if ($image === '') {
+            return 'summary';
+        }
+
+        return $width === null || $width >= self::LARGE_IMAGE_MIN_WIDTH ? 'summary_large_image' : 'summary';
+    }
+
+    /**
+     * Takes another extension's tags off the page for the keys about to be written:
+     * setMetaData() alone cannot replace a raw <meta> added with addCustomTag().
+     *
+     * @param   string[]  $keys  The og:* keys about to be written.
+     *
+     * @return  void
+     *
+     * @since   1.2.0
+     */
+    private function removeForeignOpenGraph(array $keys): void
+    {
+        $head     = $this->doc->getHeadData();
+        $metaTags = $head['metaTags'] ?? [];
+        $custom   = $head['custom'] ?? [];
+        $cleaned  = self::removeCustomOpenGraph($custom, $keys);
+
+        foreach (['name', 'property'] as $attribute) {
+            foreach (array_keys($metaTags[$attribute] ?? []) as $key) {
+                if (self::isReplaced(strtolower((string) $key), $keys)) {
+                    unset($metaTags[$attribute][$key]);
+                }
+            }
+        }
+
+        if ($cleaned !== $custom) {
+            $this->decisions[] = 'remove replaced custom tags';
+        }
+
+        $this->doc->setHeadData(['metaTags' => $metaTags, 'custom' => $cleaned]);
+    }
+
+    /**
+     * Removes the <meta> tags of the given og:* keys from raw custom head chunks and
+     * keeps everything else. Replacing og:image also removes its og:image:* details.
+     *
+     * @param   array     $chunks  The 'custom' entries of the head data.
+     * @param   string[]  $keys    The og:* keys being replaced.
+     *
+     * @return  array  The remaining chunks; a chunk left empty is dropped.
+     *
+     * @since   1.2.0
+     */
+    public static function removeCustomOpenGraph(array $chunks, array $keys): array
+    {
+        $cleaned = [];
+
+        foreach ($chunks as $index => $chunk) {
+            $parts = preg_split(self::QUOTING_BLOCK, (string) $chunk, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+            for ($i = 0, $count = \count($parts); $i < $count; $i += 2) {
+                $parts[$i] = preg_replace_callback(
+                    self::META_TAG,
+                    static fn (array $m): string => self::isReplaced(self::openGraphKey($m[0]), $keys) ? '' : $m[0],
+                    $parts[$i]
+                );
+            }
+
+            $result = implode('', $parts);
+
+            if ($result !== $chunk) {
+                $result = trim($result);
+            }
+
+            if ($result !== '') {
+                $cleaned[$index] = $result;
+            }
+        }
+
+        return $cleaned;
+    }
+
+    /**
+     * Whether writing the given keys replaces a tag published under $key.
+     *
+     * @param   string|null  $key   The key of an existing tag, null when it is not Open Graph.
+     * @param   string[]     $keys  The og:* keys being written.
+     *
+     * @return  boolean
+     *
+     * @since   1.2.0
+     */
+    private static function isReplaced(?string $key, array $keys): bool
+    {
+        if ($key === null) {
+            return false;
+        }
+
+        return \in_array($key, $keys, true)
+            || (str_starts_with($key, 'og:image:') && \in_array('og:image', $keys, true));
+    }
+
+    /**
+     * The og:* key a single <meta> tag declares.
+     *
+     * @param   string  $tag  The tag.
+     *
+     * @return  string|null  Lower-cased key, or null.
+     *
+     * @since   1.2.0
+     */
+    private static function openGraphKey(string $tag): ?string
+    {
+        // \s, not \b: "data-name" is not "name".
+        return preg_match('/\s(?:property|name)\s*=\s*(["\'])\s*(og:[a-z0-9_:.\-]+)\s*\1/i', $tag, $m)
+            ? strtolower($m[2])
+            : null;
     }
 
     /**
@@ -230,7 +419,8 @@ final class MetaWriter
     }
 
     /**
-     * Extracts the og:* properties from raw custom head chunks.
+     * Extracts the og:* properties from raw custom head chunks, whether a tag uses
+     * "property" or "name".
      *
      * The property name allows underscores and digits (og:site_name,
      * og:image:secure_url, og:locale:alternate).
@@ -250,16 +440,17 @@ final class MetaWriter
                 continue;
             }
 
-            if (!preg_match_all('/<meta\b[^>]*>/i', $chunk, $tags)) {
+            $markup = implode(' ', preg_split(self::QUOTING_BLOCK, $chunk));
+
+            if (!preg_match_all(self::META_TAG, $markup, $tags)) {
                 continue;
             }
 
             foreach ($tags[0] as $tag) {
-                if (
-                    preg_match('/\bproperty\s*=\s*(["\'])\s*(og:[a-z0-9_:.\-]+)\s*\1/i', $tag, $p)
-                    && preg_match('/\bcontent\s*=\s*(["\'])(.*?)\1/is', $tag, $c)
-                ) {
-                    $found[strtolower($p[2])] = html_entity_decode($c[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $key = self::openGraphKey($tag);
+
+                if ($key !== null && preg_match('/\bcontent\s*=\s*(["\'])(.*?)\1/is', $tag, $c)) {
+                    $found[$key] = html_entity_decode($c[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 }
             }
         }
@@ -270,13 +461,14 @@ final class MetaWriter
     /**
      * Writes fb:app_id (if set) and, for articles, the article:* block.
      *
-     * @param   array  $data  The payload.
+     * @param   array   $data  The payload.
+     * @param   string  $type  The og:type in force, which may be another extension's.
      *
      * @return  void
      *
      * @since   1.0.0
      */
-    private function writeArticleMeta(array $data): void
+    private function writeArticleMeta(array $data, string $type): void
     {
         $fbAppId = trim((string) $this->params->get('fb_app_id', ''));
 
@@ -285,7 +477,7 @@ final class MetaWriter
             $this->decisions[] = 'set fb:app_id';
         }
 
-        if (($data['type'] ?? '') !== 'article' || empty($data['article'])) {
+        if ($type !== 'article' || empty($data['article'])) {
             return;
         }
 
@@ -328,13 +520,12 @@ final class MetaWriter
      *
      * @param   array                  $data       The payload.
      * @param   array<string, string>  $effective  The og:* values in force.
-     * @param   array<string, string>  $custom     og:* already present as custom tags.
      *
      * @return  void
      *
      * @since   1.0.0
      */
-    private function writeTwitter(array $data, array $effective, array $custom): void
+    private function writeTwitter(array $data, array $effective): void
     {
         if ((int) $this->params->get('emit_twitter', 1) !== 1) {
             return;
@@ -343,20 +534,15 @@ final class MetaWriter
         $ownImageUrl = \is_array($data['image'] ?? null) ? ($data['image']['url'] ?? null) : null;
         $effImage    = $effective['og:image'] ?? '';
 
-        // Width: ours when the effective image is the one we resolved; otherwise a
-        // width another extension published next to its own og:image; else unknown.
-        if ($effImage !== '' && $effImage === $ownImageUrl) {
+        // The width published next to the image; else ours, if it is our image.
+        $width = (int) ($effective['og:image:width'] ?? 0) ?: null;
+
+        if ($width === null && $effImage !== '' && $effImage === $ownImageUrl) {
             $width = $data['image']['width'] ?? null;
-        } elseif ($effImage !== '' && isset($custom['og:image:width'])) {
-            $width = (int) $custom['og:image:width'] ?: null;
-        } else {
-            $width = null;
         }
 
-        $card = ($width === null || $width >= self::LARGE_IMAGE_MIN_WIDTH) ? 'summary_large_image' : 'summary';
-
         $twitter = [
-            'twitter:card'        => $card,
+            'twitter:card'        => self::twitterCard($effImage, $width),
             'twitter:title'       => $effective['og:title'] ?? trim((string) ($data['title'] ?? '')),
             'twitter:description' => $effective['og:description'] ?? trim((string) ($data['description'] ?? '')),
         ];
@@ -407,7 +593,7 @@ final class MetaWriter
     }
 
     /**
-     * Returns the href of the first rel="canonical" link already on the document.
+     * Returns the URL of the first rel="canonical" link already on the document.
      *
      * @return  string
      *
@@ -415,13 +601,30 @@ final class MetaWriter
      */
     private function canonicalFromHead(): string
     {
-        $links = $this->doc->getHeadData()['links'] ?? [];
+        return self::canonicalFromLinks($this->doc->getHeadData()['links'] ?? []);
+    }
 
+    /**
+     * Extracts the canonical URL from the head links, as a plain URL.
+     *
+     * Joomla's SEF plugin adds the link HTML-escaped when a domain is configured
+     * there; setMetaData() escapes again on render, so the escaping is undone here.
+     * htmlspecialchars_decode() on purpose: it leaves a plain URL with parameters
+     * such as "&copy=1" alone.
+     *
+     * @param   array  $links  The 'links' entries of the head data, keyed by href.
+     *
+     * @return  string  The URL, or an empty string.
+     *
+     * @since   1.2.0
+     */
+    public static function canonicalFromLinks(array $links): string
+    {
         foreach ($links as $href => $link) {
             $relation = \is_array($link) ? ($link['relation'] ?? '') : '';
 
             if (strtolower((string) $relation) === 'canonical' && \is_string($href) && $href !== '') {
-                return $href;
+                return htmlspecialchars_decode($href, ENT_QUOTES);
             }
         }
 

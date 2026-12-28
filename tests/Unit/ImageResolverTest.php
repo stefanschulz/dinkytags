@@ -42,6 +42,14 @@ final class ImageResolverTest extends TestCase
             // The src attribute is HTML-decoded (query separators, entities).
             'entity-decoded src'           => [['<img src="p.php?a=1&amp;b=2">'], 'p.php?a=1&b=2'],
 
+            'data URI is passed over'      => [['<img src="data:image/png;base64,iVBO"><img src="a.jpg">'], 'a.jpg'],
+            'only a data URI in a chunk'   => [['<img src="DATA:image/gif;base64,R0lG">', '<img src="b.jpg">'], 'b.jpg'],
+            'data-src is not src'          => [['<img src="images/a.jpg" data-src="images/b.png">'], 'images/a.jpg'],
+            'lazy image without src'       => [['<img data-src="b.png"><img src="a.jpg">'], 'a.jpg'],
+            'commented-out image'          => [["<!--\n<img src=\"b.png\">\n--><img src=\"a.jpg\">"], 'a.jpg'],
+            'empty src is passed over'     => [['<img src=""><img src="a.jpg">'], 'a.jpg'],
+            'other quote inside the value' => [['<img src="it\'s.jpg">'], "it's.jpg"],
+
             'no image anywhere'            => [['<p>text</p>', 'more <b>text</b>'], null],
             'no chunks at all'            => [[], null],
         ];
@@ -51,6 +59,54 @@ final class ImageResolverTest extends TestCase
     public function testFirstImageSrc(array $chunks, ?string $expected): void
     {
         $this->assertSame($expected, ImageResolver::firstImageSrc(...$chunks));
+    }
+
+    /**
+     * The local reference, the site's base path (Uri::root(true)), the expected path
+     * relative to the site root.
+     *
+     * @return  array<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function relativePaths(): array
+    {
+        return [
+            'subfolder install, path includes it' => ['/joomla/images/a.jpg', '/joomla', 'images/a.jpg'],
+            'relative path'                       => ['images/a.jpg', '/joomla', 'images/a.jpg'],
+            'root-relative without the folder'    => ['/images/a.jpg', '/joomla', 'images/a.jpg'],
+            'folder name is only a prefix'        => ['/joomlaimages/a.jpg', '/joomla', 'joomlaimages/a.jpg'],
+            'relative folder of the same name'    => ['joomla/a.jpg', '/joomla', 'joomla/a.jpg'],
+            'site in the web root'                => ['/images/a.jpg', '', 'images/a.jpg'],
+        ];
+    }
+
+    #[DataProvider('relativePaths')]
+    public function testRelativePath(string $value, string $basePath, string $expected): void
+    {
+        $this->assertSame($expected, ImageResolver::relativePath($value, $basePath));
+    }
+
+    /**
+     * @return  array<string, array{0: string, 1: string}>
+     */
+    public static function encodeCases(): array
+    {
+        $encoded = 'images/Mein%20Bild%20%C3%BC.jpg';
+
+        return [
+            'spaces and umlauts'            => ['images/Mein Bild ü.jpg', $encoded],
+            'already encoded, not twice'    => [$encoded, $encoded],
+            'partly encoded'                => ['images/Mein%20Bild ü.jpg', $encoded],
+            'plain path is unchanged'       => ['images/sub-dir/a_b.v2~1.jpg', 'images/sub-dir/a_b.v2~1.jpg'],
+            'query is left as it is'        => ['images/a b.jpg?v=1&t=%20', 'images/a%20b.jpg?v=1&t=%20'],
+            'a literal percent sign'        => ['images/100%.jpg', 'images/100%25.jpg'],
+            'a plus sign is not a space'    => ['images/a+b.jpg', 'images/a%2Bb.jpg'],
+        ];
+    }
+
+    #[DataProvider('encodeCases')]
+    public function testEncodePath(string $reference, string $expected): void
+    {
+        $this->assertSame($expected, ImageResolver::encodePath($reference));
     }
 
     /**
@@ -65,6 +121,7 @@ final class ImageResolverTest extends TestCase
             'empty is nothing'            => ['', $none],
             'whitespace is nothing'      => ['   ', $none],
             'only the # suffix'          => ['#joomlaImage://x', $none],
+            'data URI is nothing'        => ['data:image/png;base64,iVBORw0KGgo=', $none],
 
             'plain remote url'           => [
                 'https://cdn.example.com/og.png',

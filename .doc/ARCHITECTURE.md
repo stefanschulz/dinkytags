@@ -33,6 +33,7 @@ dinkytags/
 ├── dinkytags.xml                     # Manifest: namespace, files, the full parameter form, update server
 ├── services/provider.php             # DI: registers the plugin as PluginInterface
 ├── src/Extension/DinkyTags.php        # Orchestration: event, skip chain, per-context payload builders, debug comment
+├── src/Field/ViewsField.php           # "Handle these views" checkboxes that can be saved with nothing ticked
 ├── src/Helper/ContextDetector.php     # Request -> 'article' | 'category' | 'featured' | 'home' | 'other'
 ├── src/Helper/ArticleLoader.php       # com_content data access: article model, tags, category row, custom-field value
 ├── src/Helper/ImageResolver.php       # Raw image reference -> absolute URL (+ dimensions for local files)
@@ -71,6 +72,7 @@ onBeforeCompileHead
        skip chain (each records a reason in $this->log, then returns):
          - tmpl=component | format != html | print=1
          - site offline
+         - response status >= 400 (e.g. the 403 page of a locked article)
          - exclude_components_enable=1 AND option in excluded_components   (default: com_icagenda)
          - active menu item id in excluded_menu_items
        $context = ContextDetector::detect(...)
@@ -102,24 +104,33 @@ render must never fail because of a meta tag.
 
 **File**: `src/Helper/ContextDetector.php`
 
-1. **The `com_content` view is honoured first.** `view=article` -> `article`,
-   `view=category` -> `category`, `view=featured` -> `featured`.
-2. `home` is only returned when the request really is the front page: the active menu
-   item is `home == 1`, **and** there is no `id` parameter, **and** the request's
-   `option` matches the home item's own component. A `featured` or `category` view that
-   meets those conditions collapses to `home` (a front page that is a featured/category
-   view); `article` never does.
-3. A `home` menu item with no recognised `com_content` view and matching component (a
-   non-com_content home) -> `home`. Everything else -> `other`.
+`detect()` reads option, view, id and the active menu item; `classify()` decides.
 
-**Why the `id` / component guard matters:** an article or category reached *without its
-own menu item* is rendered under the site's default Itemid, which on most sites is the
-home item (`home == 1`). An earlier version checked `home` first and mislabelled every
-menu-less article as `home` — caught by the Phase 10 Docker pass. The guard also means
-`$input->getInt('id', 0)` must pass an explicit default: Joomla's `getInt()` returns
-`null`, not `0`, for a missing key, and `null === 0` is false.
+1. **The `com_content` view is honoured first.** `view=article` -> `article` (also when
+   the article is the front page), `view=category` -> `category`, `view=featured` ->
+   `featured`; the latter two become `home` when the request is the front page.
+2. A request is the front page when the active menu item is `home == 1` **and** its
+   `option`, `view` and `id` equal those of the item's query (a missing `id` counts as 0).
+   This covers a category blog, a contact or any other component as front page. Other
+   query variables (`start`, `limitstart`) do not matter.
+3. Any other front-page request -> `home`, everything else -> `other`.
+
+**Why all three are compared:** an article, category or archive reached *without its own
+menu item* is rendered under the site's default Itemid, which on most sites is the home
+item. Comparing less let such pages claim to be the front page, or kept a front page with
+an `id` in its menu item from being recognised. `$input->getInt('id', 0)` must pass an
+explicit default: Joomla's `getInt()` returns `null`, not `0`, for a missing key.
+
+With the SEF plugin's strict routing on, Joomla redirects some of these non-SEF URLs to
+the front page before the plugin runs; the result then is `home`, correctly.
 
 `CONTEXTS` (the public constant) is also the default for the `enabled_views` parameter.
+
+`enabledViews($params)` turns the stored value into the list of active contexts. Browsers
+omit unticked checkboxes, so `Field\ViewsField` submits an extra empty entry: with nothing
+ticked `[""]` is saved. Up to 1.1.2 the key was missing in that case; a missing key
+therefore means "all" only when no params are stored at all. The form field applies the
+same rule, so it shows what the site does.
 
 ---
 
@@ -167,13 +178,22 @@ Spec section 3.3, implemented literally, first hit wins:
 1. `#__content.images` JSON -> `image_fulltext`
 2. `#__content.images` JSON -> `image_intro`
 3. custom field named by `image_custom_field` (media-field JSON `{"imagefile":...}` or a
-   bare path, both handled)
+   bare path, both handled); only a published field in a view level of the current user
 4. first `<img src>` in `fulltext`, then `introtext` (raw regex, no content-plugin
-   expansion)
+   expansion); commented-out images, empty values and `data:` URIs are passed over
 5. category param image (`#__categories.params.image` of the article's category)
 6. `default_image`
 7. site logo — **only** if `fallback_to_logo=1` (off by default); otherwise no
    `og:image` at all. Never substitute the logo silently.
+
+Steps 6 and 7 (default image, else logo, else none) are `fallbackImage()`, which ends the
+image chain of every context, not only of articles.
+
+`ImageResolver::resolve()` makes the chosen reference absolute. A local reference is first
+made relative to the site root (`relativePath()`): on a subfolder install the editor writes
+`/folder/images/x.jpg`, and the folder is part of `Uri::root()` already. The size is looked
+up for the name as given, then percent-decoded; the URL path is percent-encoded per segment
+(`encodePath()`). Remote URLs are not touched.
 
 ### Text excerpting — `Text::excerpt()`
 
@@ -192,12 +212,16 @@ long or entity-polluted meta description cannot leak into the tag.
 **File**: `src/Helper/ArticleLoader.php`
 
 - **`article()`** boots `com_content`, creates the `Site` `Article` model with
-  `['ignore_request' => true]`, sets `article.id` and `params`, calls `getItem()`. Same
-  access rules as the front end, no second heavy query. Wrapped in
-  `try/catch (\Throwable)`.
-- **`tags()`** first reads whatever the model populated (`$item->tags->itemTags` or
-  `$item->tags`); if empty, runs a direct `#__contentitem_tag_map` + `#__tags` query for
-  `type_alias = 'com_content.article'`.
+  `['ignore_request' => true]`, sets `article.id` and `params`, calls `getItem()`. No
+  second heavy query. Wrapped in `try/catch (\Throwable)`. The model does **not**
+  enforce the view access level: a restricted article is returned as well, only with
+  `params->access-view = false`. The view decides what to show, so the plugin has to:
+  `process()` skips every response with status >= 400, and `buildArticle()` emits
+  nothing without access unless "Show Unauthorised Links" is on, in which case the
+  body is left out of the image search.
+- **`tags()`** runs a direct `#__contentitem_tag_map` + `#__tags` query for
+  `type_alias = 'com_content.article'`, restricted to published tags in the view levels
+  of the current user (the model does not fill `$item->tags`, only the view does).
 - **`category()`** and **`customFieldValue()`** are small direct queries
   (`#__categories`, `#__fields` + `#__fields_values`).
 - Every query path catches **`\RuntimeException`** — which concrete exception a broken /
@@ -226,7 +250,8 @@ with no description emits no empty `og:description`.
 ### `og:url` — the detail that matters
 
 1. Reuse an existing `rel=canonical`: scan `$doc->getHeadData()['links']` for
-   `relation === 'canonical'` and take its href.
+   `relation === 'canonical'` and take its href, `htmlspecialchars_decode()`d: Joomla's
+   SEF plugin stores it escaped when a domain is set there (`canonicalFromLinks()`).
 2. Else build from `Uri::getInstance()->toString(['scheme','host','port','path','query'])`.
 3. If `strip_query_params_enable=1` (default), remove the query keys listed in
    `strip_query_params` — **preserving the order and encoding of the parameters that
@@ -238,25 +263,33 @@ with no description emits no empty `og:description`.
 ### Deduplication / `override_mode`
 
 - `only-if-missing` (default): before writing a **guarded** key
-  (`MetaWriter::GUARDED` = `og:title` / `og:description` / `og:image` / `og:site_name` /
-  `og:locale`), check `$doc->getMetaData($k, 'property')` — if already non-empty, keep the
-  existing value. Any og:* key another extension emitted as a raw custom `<meta>` (see
-  `customOpenGraph()`) is kept the same way, guarded or not. When `og:image` is kept from
+  (`MetaWriter::GUARDED` = `og:type` / `og:title` / `og:description` / `og:url` /
+  `og:image` / `og:site_name` / `og:locale`), look for a meta tag of that key, under
+  `property` or `name` (what `setMetaData()` uses without a third argument) — if non-empty,
+  keep the existing value and do not rewrite that tag. Any og:* key another extension
+  emitted as a raw custom `<meta>`, again with `property` or `name` (see
+  `customOpenGraph()`), is kept the same way, guarded or not. When `og:image` is kept from
   elsewhere, `og:image:width/height/alt` are skipped too (they would describe the wrong
   image), and `twitter:image` follows the effective value.
   - The spec (§3.7) names only `og:image` / `og:title` / `og:description` for the
-    `getMetaData()` check; `og:site_name` / `og:locale` are guarded on top of that so a
-    component that already set the page identity is left fully intact.
-- `always`: overwrite unconditionally.
+    `getMetaData()` check; `og:type`, `og:url`, `og:site_name` and `og:locale` are guarded
+    on top of that so a component that already described the page is left fully intact.
+- `always`: the plugin's value replaces the other one. `setMetaData()` cannot replace a
+  raw `<meta>`, so `removeForeignOpenGraph()` first takes out exactly the tags of the keys
+  about to be written (with `og:image` also every `og:image:*`), from `metaTags` and from
+  the `custom` chunks, keeping the rest of each chunk.
 - The primary mechanism for leaving another producer alone is still
   `excluded_components` (iCagenda by default, gated by `exclude_components_enable`);
   `override_mode` is the secondary net.
 
 ### `article:*` and `fb:app_id`
 
-Only for `type=article` with `emit_article_meta=1`: `article:published_time`,
+Only when the `og:type` in force is `article` (a kept foreign type such as `event` gets
+none; `fb:app_id` is not affected) and `emit_article_meta=1`: `article:published_time`,
 `article:modified_time` (ISO-8601 from `publish_up` / `modified`), `article:section`,
-`article:author`. `article:tag` is emitted **once per tag** via `addCustomTag` (Joomla's
+`article:author`, the latter only when the page shows the author line (`authorShown()`:
+with a menu item of its own, that item's settings win over the article's, as in the
+article view). `article:tag` is emitted **once per tag** via `addCustomTag` (Joomla's
 `setMetaData` overwrites by key and cannot repeat); a `static` flag guards against a
 double run within one request. `fb:app_id` is emitted on **every** context when the
 parameter is set (a page-level tag Facebook uses across the whole site) — a deliberate
@@ -265,9 +298,11 @@ widening of the spec, which lists it under the article block.
 ### Twitter Card
 
 Written whenever `emit_twitter=1` (no `override_mode` guard — the spec only guards the
-`og:` keys). `twitter:card` is `summary_large_image` when the effective image is ≥ 300 px
-wide **or its width is unknown** (remote image, or one kept from another producer), else
-`summary`. `twitter:site` / `twitter:creator` get a leading `@` added if missing.
+`og:` keys). Image, width and alt text are those in force on the page, whoever set them:
+`existingOpenGraph()` collects `og:*` from meta tags and raw `<meta>` tags, the plugin's
+own values go on top. `twitter:card` (`twitterCard()`) is `summary_large_image` when that
+image is ≥ 300 px wide **or its width is unknown** (remote image, or none published), else
+`summary` — also when there is no image at all. `twitter:site` / `twitter:creator` get a leading `@` added if missing.
 
 ### `og:locale`
 
@@ -293,7 +328,7 @@ Two fieldsets: `basic` (`Tags`) and `advanced`.
 
 | Param | Type | Default | Consumed in |
 |---|---|---|---|
-| `enabled_views` | checkboxes | `article,category,featured,home,other` | `DinkyTags::viewEnabled()` |
+| `enabled_views` | views (checkboxes) | `article,category,featured,home,other` | `DinkyTags::viewEnabled()` |
 | `default_image` | media | – | payload builders |
 | `home_image` | media | – | `buildHome()` |
 | `description_source` | radio | `metadesc-first` | `buildArticle()` |
@@ -307,7 +342,7 @@ Two fieldsets: `basic` (`Tags`) and `advanced`.
 | `override_mode` | radio | `only-if-missing` | `MetaWriter::applyProperties()` |
 | `fallback_to_logo` | radio (1/0) | `0` | `resolveArticleImage()` step 7 |
 | `strip_query_params_enable` | radio (1/0) | `1` | `MetaWriter::stripQueryParams()` gate |
-| `strip_query_params` | textarea | `utm_*,fbclid,gclid,mc_cid,mc_eid` | `MetaWriter::stripQueryParams()` |
+| `strip_query_params` | textarea | `utm_source,utm_medium,utm_campaign,utm_term,utm_content,fbclid,gclid,mc_cid,mc_eid` (exact names, no wildcards) | `MetaWriter::stripQueryParams()` |
 | `exclude_components_enable` | radio (1/0) | `1` | `DinkyTags::process()` skip chain gate |
 | `excluded_components` | text | `com_icagenda` | `DinkyTags::process()` skip chain |
 | `excluded_menu_items` | menuitem (multi) | – | `DinkyTags::process()` skip chain |
@@ -321,10 +356,15 @@ Every `PLG_SYSTEM_DINKYTAGS_PARAM_*` key referenced by the XML must exist in **b
 ## Compatibility
 
 - **PHP** 8.2+ (`match`, readonly promoted properties, `str_starts_with`, enums not used).
-  Functionally verified on 8.3 and 8.4.
+  Functionally verified on 8.2, 8.3 and 8.4.
 - **Joomla** 5.1+ and 6.x. Namespaced plugin only (`services/provider.php` +
-  `SubscriberInterface`), no legacy `JPlugin`. Functionally verified on 5.4.x and
+  `SubscriberInterface`), no legacy `JPlugin`. Functionally verified on 5.1.4, 5.4.x and
   **6.1.3** (see Testing).
+- **To do before Joomla 7**: `services/provider.php` still calls
+  `new DinkyTags($dispatcher, $config)`. Passing the dispatcher is deprecated and ends with
+  7.0, but `new DinkyTags($config)` only works from Joomla **5.3.0** on: 5.1 and 5.2 require
+  the dispatcher as first argument (`CMSPlugin::__construct()`). Switch the call when 5.3
+  becomes the minimum version.
 - `build.xml`'s `targetplatform` regex (`(5.(1|2|3|4|5)|6.(0|1|2|3))`) is the **single
   source of truth** for what the update server advertises. It does not gate
   installation; keep it in sync by hand when a new Joomla minor ships.

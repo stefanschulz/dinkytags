@@ -5,7 +5,33 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-_No changes yet._
+Social previews no longer expose locked articles, hidden tags or hidden authors. Images, the front page and tags set by other extensions are handled more reliably.
+
+### Changed
+- An `og:type` or `og:url` set by another extension is kept unless "Overwrite existing tags" is on; a kept type other than `article` gets no `article:*` tags.
+- Another extension's tags written as `name="og:…"` now count as present, so they are not doubled.
+- `article:author` is left out when the article page hides the author.
+- Unticking all views in "Handle these views" now takes effect; a site saved that way gets no tags until a view is ticked.
+
+### Fixed
+- The "not authorised" page of a locked article no longer carries its title, text or image.
+- `article:tag` lists only published tags the visitor may see.
+- A custom image field that is unpublished or restricted, itself or through its field group, is no longer used for visitors who may not see it.
+- A category blog or contact as front page is detected as home; archive and category overview pages no longer are.
+- `og:url` is no longer escaped twice (and keeps no tracking parameters) when the SEF plugin has a domain set.
+- Another extension's tag that is only commented out or quoted in a script no longer counts as present.
+- With "Overwrite existing tags" on, another extension's raw tag is replaced instead of appearing next to ours.
+- The Twitter card follows the image, width and alt text another extension has set.
+- Pages without any image use the small Twitter card `summary`.
+- "Last-resort logo image" works on every page, not only on single articles.
+- The image search in the article text skips `data:` and commented-out images and no longer mistakes `data-src` for `src`.
+- On a subfolder install, an image path that already contains the folder no longer gets it twice.
+- Image URLs with spaces or umlauts are percent-encoded, and encoded references get their width and height again.
+- A category whose description is only an image gets the site description.
+- Words separated by a line break no longer run together in descriptions.
+- A description cut exactly at the end of a word keeps that word.
+- The German plugin description in the extension manager uses proper umlauts.
+- The help texts of "Home page image" and "Parameters to strip" name what they do not cover.
 
 ## [1.1.2] - 2026-11-07
 

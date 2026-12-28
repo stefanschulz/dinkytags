@@ -143,6 +143,17 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
             return;
         }
 
+        // A view may answer with an error status without raising an error page: the
+        // com_content article view does that for a locked article. Describing such a
+        // page would hand out what the visitor is not allowed to read.
+        $status = $this->responseStatus($app);
+
+        if ($status >= 400) {
+            $this->log[] = 'skip: HTTP status ' . $status;
+
+            return;
+        }
+
         // Component opt-out list (default: com_icagenda emits its own clean OG).
         // The list only applies while exclude_components_enable is on - that toggle
         // is how an admin turns the exclusion off, since an emptied text field
@@ -181,6 +192,12 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
 
         $data = $this->buildData($context, $app, $input, $doc);
 
+        if ($data === null) {
+            $this->log[] = 'skip: no access to this page';
+
+            return;
+        }
+
         $this->log[] = 'og:type: ' . $data['type'];
         $this->log[] = 'title: ' . $this->clip($data['title']);
         $this->log[] = 'description: ' . mb_strlen($data['description'], 'UTF-8') . ' chars - ' . $this->clip($data['description']);
@@ -192,6 +209,28 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
         foreach ((new MetaWriter($doc, $app, $this->params))->write($data) as $line) {
             $this->log[] = $line;
         }
+    }
+
+    /**
+     * The HTTP status set on the response so far; 200 when none was set.
+     *
+     * @param   SiteApplication  $app  The site application.
+     *
+     * @return  integer
+     *
+     * @since   1.2.0
+     */
+    private function responseStatus(SiteApplication $app): int
+    {
+        $status = 200;
+
+        foreach ($app->getHeaders() as $header) {
+            if (strtolower((string) $header['name']) === 'status') {
+                $status = (int) $header['value'];
+            }
+        }
+
+        return $status;
     }
 
     /**
@@ -241,19 +280,7 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
      */
     private function viewEnabled(string $context): bool
     {
-        $params = $this->params->toArray();
-
-        // Never saved -> handle every context; saved (even with everything
-        // unticked) -> honour exactly what was ticked.
-        $enabled = \array_key_exists('enabled_views', $params)
-            ? $params['enabled_views']
-            : ContextDetector::CONTEXTS;
-
-        if (\is_string($enabled)) {
-            $enabled = $enabled === '' ? [] : explode(',', $enabled);
-        }
-
-        return \in_array($context, array_map('trim', (array) $enabled), true);
+        return \in_array($context, ContextDetector::enabledViews($this->params->toArray()), true);
     }
 
     /**
@@ -264,11 +291,12 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
      * @param   Input            $input    The request input.
      * @param   HtmlDocument     $doc      The current document.
      *
-     * @return  array{type:string, title:string, description:string, image:array|null, article:array|null}
+     * @return  array{type:string, title:string, description:string, image:array|null, article:array|null}|null
+     *          Null when the page must not be described at all.
      *
      * @since   1.0.0
      */
-    private function buildData(string $context, SiteApplication $app, Input $input, HtmlDocument $doc): array
+    private function buildData(string $context, SiteApplication $app, Input $input, HtmlDocument $doc): ?array
     {
         return match ($context) {
             'article'  => $this->buildArticle($app, $input, $doc),
@@ -277,12 +305,12 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
             'featured' => $this->buildSimple(
                 $this->menuTitle($app) ?: $this->pageTitle($app, $doc),
                 $this->siteDescription($app),
-                $this->params->get('default_image')
+                $this->fallbackImage($app)
             ),
             default    => $this->buildSimple(
                 $this->pageTitle($app, $doc),
                 (string) $doc->getDescription() !== '' ? (string) $doc->getDescription() : $this->siteDescription($app),
-                $this->params->get('default_image')
+                $this->fallbackImage($app)
             ),
         };
     }
@@ -324,11 +352,12 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
      * @param   Input            $input  The request input.
      * @param   HtmlDocument     $doc    The current document.
      *
-     * @return  array{type:string, title:string, description:string, image:array|null, article:array|null}
+     * @return  array{type:string, title:string, description:string, image:array|null, article:array|null}|null
+     *          Null when the visitor may not see the article at all.
      *
      * @since   1.0.0
      */
-    private function buildArticle(SiteApplication $app, Input $input, HtmlDocument $doc): array
+    private function buildArticle(SiteApplication $app, Input $input, HtmlDocument $doc): ?array
     {
         $id   = $input->getInt('id', 0);
         $item = ArticleLoader::article($app, $id);
@@ -339,8 +368,18 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
             return $this->buildSimple(
                 $this->pageTitle($app, $doc),
                 $this->siteDescription($app),
-                $this->params->get('default_image')
+                $this->fallbackImage($app)
             );
+        }
+
+        // The model returns a restricted article too and only flags it. With
+        // "Show Unauthorised Links" the intro may be shown, the body may not.
+        $hasAccess = (bool) ($item->params?->get('access-view', true) ?? true);
+
+        if (!$hasAccess && (int) $item->params->get('show_noauth', 0) === 0) {
+            $this->log[] = 'article ' . $id . ' is restricted';
+
+            return null;
         }
 
         $title = trim((string) ($item->title ?? '')) ?: $this->pageTitle($app, $doc);
@@ -357,7 +396,7 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
             $this->log[]  = 'description source: ' . ($metadesc !== '' ? 'metadesc' : 'introtext (metadesc empty)');
         }
 
-        $image = ImageResolver::resolve($this->resolveArticleImage($app, $item, $id));
+        $image = ImageResolver::resolve($this->resolveArticleImage($app, $item, $id, $hasAccess));
 
         if ($image !== null) {
             $image['alt'] = $title;
@@ -372,8 +411,8 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
                 'published' => $this->iso($item->publish_up ?? null),
                 'modified'  => $this->iso($item->modified ?? null),
                 'section'   => $section !== '' ? $section : null,
-                'tags'      => ArticleLoader::tags($item, $id),
-                'author'    => $this->authorName($item),
+                'tags'      => ArticleLoader::tags($app, $id),
+                'author'    => $this->authorShown($app, $item) ? $this->authorName($item) : null,
             ];
         }
 
@@ -407,21 +446,27 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
             return $this->buildSimple(
                 $this->pageTitle($app, $doc),
                 $this->siteDescription($app),
-                $this->params->get('default_image')
+                $this->fallbackImage($app)
             );
         }
 
         $title        = trim((string) ($category->title ?? '')) ?: $this->pageTitle($app, $doc);
-        $description   = trim((string) ($category->description ?? ''));
-        $categoryImage = $this->categoryImage($category->params ?? null);
-        $imageRaw      = $categoryImage ?? (trim((string) $this->params->get('default_image', '')) ?: null);
-        $this->log[]   = 'image source: ' . ($categoryImage !== null ? 'category image' : 'plugin default_image');
+        $description  = (string) ($category->description ?? '');
 
-        return $this->buildSimple(
-            $title,
-            $description !== '' ? $description : $this->siteDescription($app),
-            $imageRaw
-        );
+        // Judge the text, not the HTML: an image alone is no description.
+        if (Text::excerpt($description, $this->descriptionLength()) === '') {
+            $description = $this->siteDescription($app);
+        }
+
+        $categoryImage = $this->categoryImage($category->params ?? null);
+
+        if ($categoryImage !== null) {
+            $this->log[] = 'image source: category image';
+        }
+
+        $imageRaw = $categoryImage ?? $this->fallbackImage($app);
+
+        return $this->buildSimple($title, $description, $imageRaw);
     }
 
     /**
@@ -437,7 +482,7 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
     private function buildHome(SiteApplication $app, HtmlDocument $doc): array
     {
         $homeImage = trim((string) $this->params->get('home_image', ''));
-        $imageRaw  = $homeImage !== '' ? $homeImage : (trim((string) $this->params->get('default_image', '')) ?: null);
+        $imageRaw  = $homeImage !== '' ? $homeImage : $this->fallbackImage($app);
 
         return $this->buildSimple(
             trim((string) $app->get('sitename', '')) ?: $this->pageTitle($app, $doc),
@@ -451,15 +496,16 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
      * fulltext image, intro image, custom field, first inline <img>, category image,
      * plugin default, then optionally the site logo.
      *
-     * @param   SiteApplication  $app   The site application.
-     * @param   object           $item  The loaded article item.
-     * @param   integer          $id    The article id.
+     * @param   SiteApplication  $app       The site application.
+     * @param   object           $item      The loaded article item.
+     * @param   integer          $id        The article id.
+     * @param   boolean          $withBody  Whether the visitor may see the article body.
      *
      * @return  string|null
      *
      * @since   1.0.0
      */
-    private function resolveArticleImage(SiteApplication $app, object $item, int $id): ?string
+    private function resolveArticleImage(SiteApplication $app, object $item, int $id, bool $withBody = true): ?string
     {
         $images = json_decode((string) ($item->images ?? ''));
 
@@ -478,7 +524,7 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
         $fieldName = trim((string) $this->params->get('image_custom_field', ''));
 
         if ($fieldName !== '') {
-            $fromField = $this->normalizeMediaValue(ArticleLoader::customFieldValue($id, $fieldName));
+            $fromField = $this->normalizeMediaValue(ArticleLoader::customFieldValue($app, $id, $fieldName));
 
             if ($fromField !== null) {
                 $this->log[] = 'image source: custom field "' . $fieldName . '"';
@@ -487,7 +533,10 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
             }
         }
 
-        $inline = ImageResolver::firstImageSrc((string) ($item->fulltext ?? ''), (string) ($item->introtext ?? ''));
+        $inline = ImageResolver::firstImageSrc(
+            $withBody ? (string) ($item->fulltext ?? '') : '',
+            (string) ($item->introtext ?? '')
+        );
 
         if ($inline !== null && $inline !== '') {
             $this->log[] = 'image source: first inline <img> in body';
@@ -509,6 +558,21 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
             }
         }
 
+        return $this->fallbackImage($app);
+    }
+
+    /**
+     * The last resort in every context: the default image, else the site logo when
+     * "Last-resort logo image" is on, else no image.
+     *
+     * @param   SiteApplication  $app  The site application.
+     *
+     * @return  string|null
+     *
+     * @since   1.2.0
+     */
+    private function fallbackImage(SiteApplication $app): ?string
+    {
         $default = trim((string) $this->params->get('default_image', ''));
 
         if ($default !== '') {
@@ -629,6 +693,42 @@ final class DinkyTags extends CMSPlugin implements SubscriberInterface
         } catch (\Exception $e) {
             return null;
         }
+    }
+
+    /**
+     * Whether the article page shows the author line.
+     *
+     * The model lays the article's own settings over the menu / global ones. The view
+     * does the opposite when the active menu item points to this very article: then
+     * the menu item (including what it inherits from the global options) wins.
+     *
+     * @param   SiteApplication  $app   The site application.
+     * @param   object           $item  The loaded article item.
+     *
+     * @return  boolean
+     *
+     * @since   1.2.0
+     */
+    private function authorShown(SiteApplication $app, object $item): bool
+    {
+        if (!isset($item->params)) {
+            return true;
+        }
+
+        $params = $item->params;
+        $active = $app->getMenu()?->getActive();
+
+        if (
+            $active !== null
+            && ($active->query['option'] ?? '') === 'com_content'
+            && ($active->query['view'] ?? '') === 'article'
+            && (int) ($active->query['id'] ?? 0) === (int) $item->id
+        ) {
+            $params = clone $item->params;
+            $params->merge($app->getParams());
+        }
+
+        return (int) $params->get('show_author', 1) === 1;
     }
 
     /**

@@ -54,7 +54,8 @@ final class ImageResolver
         // Strip Joomla's image-attributes suffix: "images/x.jpg#joomlaImage://...".
         $value = trim(explode('#', $value, 2)[0]);
 
-        if ($value === '') {
+        // An inline data: URI is no shareable address.
+        if ($value === '' || stripos($value, 'data:') === 0) {
             return null;
         }
 
@@ -68,20 +69,70 @@ final class ImageResolver
             return ['url' => $value, 'width' => null, 'height' => null];
         }
 
-        // Local: treat as root-relative and make absolute via Uri::root() so it also
-        // works on subfolder installs.
-        $rel  = ltrim($value, '/');
-        $size = self::localImageSize($rel);
+        // Local: make it relative to the site root, then absolute via Uri::root().
+        $rel  = self::relativePath($value, Uri::root(true));
+        $file = explode('?', $rel, 2)[0];
+
+        // The reference may name the file as it is or percent-encoded.
+        $size = self::localImageSize($file) ?? self::localImageSize(rawurldecode($file));
 
         return [
-            'url'    => rtrim(Uri::root(), '/') . '/' . $rel,
+            'url'    => rtrim(Uri::root(), '/') . '/' . self::encodePath($rel),
             'width'  => $size[0] ?? null,
             'height' => $size[1] ?? null,
         ];
     }
 
     /**
-     * Finds the first <img src="..."> in the given HTML chunks, in order.
+     * Turns a local reference into a path relative to the site root.
+     *
+     * On a subfolder install the editor writes "/folder/images/x.jpg"; the folder is
+     * part of Uri::root() already and must not appear twice.
+     *
+     * @param   string  $value     The local reference.
+     * @param   string  $basePath  The site's base path, Uri::root(true); '' in the web root.
+     *
+     * @return  string  The path without a leading slash.
+     *
+     * @since   1.2.0
+     */
+    public static function relativePath(string $value, string $basePath): string
+    {
+        $prefix = rtrim($basePath, '/') . '/';
+
+        if (str_starts_with($value, $prefix)) {
+            $value = substr($value, \strlen($prefix));
+        }
+
+        return ltrim($value, '/');
+    }
+
+    /**
+     * Percent-encodes the path of a local reference, segment by segment; what is
+     * encoded already is not encoded again. A query is left as it is.
+     *
+     * @param   string  $reference  A path, optionally with "?query".
+     *
+     * @return  string
+     *
+     * @since   1.2.0
+     */
+    public static function encodePath(string $reference): string
+    {
+        $parts    = explode('?', $reference, 2);
+        $segments = array_map(
+            static fn (string $segment): string => rawurlencode(rawurldecode($segment)),
+            explode('/', $parts[0])
+        );
+        $parts[0] = implode('/', $segments);
+
+        return implode('?', $parts);
+    }
+
+    /**
+     * Finds the first usable <img src="..."> in the given HTML chunks, in order.
+     * Commented-out images, empty values and data: URIs are passed over; "data-src"
+     * and the like are not taken for "src".
      *
      * @param   string  ...$htmlChunks  HTML fragments to scan (e.g. fulltext, introtext).
      *
@@ -92,8 +143,16 @@ final class ImageResolver
     public static function firstImageSrc(string ...$htmlChunks): ?string
     {
         foreach ($htmlChunks as $html) {
-            if ($html !== '' && preg_match('/<img[^>]+src=["\']([^"\']+)["\']/i', $html, $m)) {
-                return html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
+            $html = (string) preg_replace('/<!--.*?-->/s', '', $html);
+
+            preg_match_all('/<img\b[^>]*?\ssrc\s*=\s*(["\'])(.*?)\1/is', $html, $matches);
+
+            foreach ($matches[2] as $src) {
+                $src = trim(html_entity_decode($src, ENT_QUOTES, 'UTF-8'));
+
+                if ($src !== '' && stripos($src, 'data:') !== 0) {
+                    return $src;
+                }
             }
         }
 

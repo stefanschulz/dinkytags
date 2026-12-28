@@ -44,6 +44,8 @@ final class Text
         // strip_tags() removes the <script>/<style> tags but keeps their text
         // content - drop those blocks whole first.
         $text = preg_replace('#<(script|style)\b[^>]*>.*?</\1\s*>#is', ' ', $html) ?? $html;
+        // A line break separates words; strip_tags() would glue them together.
+        $text = preg_replace('/<br\b(?:[^>"\']++|"[^"]*"|\'[^\']*\')*+>/i', ' ', $text) ?? $text;
         $text = strip_tags($text);
         $text = preg_replace('/\{[^}]*\}/u', '', $text) ?? $text;
         $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
@@ -74,8 +76,10 @@ final class Text
     {
         $slice    = mb_substr($text, 0, $maxLength, 'UTF-8');
         $lastGap  = mb_strrpos($slice, ' ', 0, 'UTF-8');
+        $atGap    = mb_substr($text, $maxLength, 1, 'UTF-8') === ' ';
 
-        if ($lastGap !== false && $lastGap > 0) {
+        // With a space right behind the slice it ends on a whole word already.
+        if (!$atGap && $lastGap !== false && $lastGap > 0) {
             $slice = mb_substr($slice, 0, $lastGap, 'UTF-8');
         }
 

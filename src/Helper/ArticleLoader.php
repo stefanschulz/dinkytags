@@ -23,9 +23,12 @@ use Joomla\Database\ParameterType;
 /**
  * Data access for the article and category contexts.
  *
- * Uses the com_content site model for the article (so no second heavy query and the
- * same access rules apply) and small direct queries for the bits the model does not
- * reliably carry (tags, category row, custom field value).
+ * Uses the com_content site model for the article (so no second heavy query) and
+ * small direct queries for the bits the model does not reliably carry (tags,
+ * category row, custom field value).
+ *
+ * The model does not enforce the view access level: it returns a restricted article
+ * too and only sets params->access-view to false. The caller has to check that.
  *
  * A failure here degrades to a generic payload rather than breaking the page, but is
  * logged to the 'plg_system_dinkytags' category (silent unless an admin configures a
@@ -89,43 +92,26 @@ final class ArticleLoader
     }
 
     /**
-     * Returns the titles of the tags assigned to an article.
+     * Returns the titles of the published tags of an article that the current user
+     * may see.
      *
-     * Prefers whatever the model already populated on $item->tags; falls back to a
-     * direct map query.
+     * The article model does not fill $item->tags (only the view does, on its own
+     * object), so the titles are queried here, with the filters the tag list on the
+     * page applies.
      *
-     * @param   object   $item  The loaded article item.
-     * @param   integer  $id    The article id (for the fallback query).
+     * @param   SiteApplication  $app  The site application.
+     * @param   integer          $id   The article id.
      *
      * @return  string[]
      *
      * @since   1.0.0
      */
-    public static function tags(object $item, int $id): array
+    public static function tags(SiteApplication $app, int $id): array
     {
-        $titles = [];
-
-        if (!empty($item->tags)) {
-            $collection = $item->tags->itemTags ?? $item->tags;
-
-            if (is_iterable($collection)) {
-                foreach ($collection as $tag) {
-                    $title = \is_object($tag) ? ($tag->title ?? null) : null;
-
-                    if (\is_string($title) && $title !== '') {
-                        $titles[] = $title;
-                    }
-                }
-            }
-        }
-
-        if ($titles !== []) {
-            return $titles;
-        }
-
         try {
-            $db    = Factory::getContainer()->get('DatabaseDriver');
-            $query = $db->getQuery(true)
+            $db     = Factory::getContainer()->get('DatabaseDriver');
+            $levels = $app->getIdentity()->getAuthorisedViewLevels();
+            $query  = $db->getQuery(true)
                 ->select($db->quoteName('t.title'))
                 ->from($db->quoteName('#__contentitem_tag_map', 'm'))
                 ->join(
@@ -134,6 +120,8 @@ final class ArticleLoader
                 )
                 ->where($db->quoteName('m.type_alias') . ' = ' . $db->quote('com_content.article'))
                 ->where($db->quoteName('m.content_item_id') . ' = :id')
+                ->where($db->quoteName('t.published') . ' = 1')
+                ->whereIn($db->quoteName('t.access'), $levels)
                 ->bind(':id', $id, ParameterType::INTEGER);
             $db->setQuery($query);
 
@@ -179,33 +167,47 @@ final class ArticleLoader
     }
 
     /**
-     * Reads the stored value of a com_content custom field by field name.
+     * Reads the stored value of a published com_content custom field, by field name,
+     * if the current user may see the field.
      *
-     * @param   integer  $articleId  The article id.
-     * @param   string   $fieldName  The field's machine name (not its label).
+     * @param   SiteApplication  $app        The site application.
+     * @param   integer          $articleId  The article id.
+     * @param   string           $fieldName  The field's machine name (not its label).
      *
-     * @return  string|null  The raw stored value, or null when unset/empty.
+     * @return  string|null  The raw stored value, or null when unset, empty or hidden.
      *
      * @since   1.0.0
      */
-    public static function customFieldValue(int $articleId, string $fieldName): ?string
+    public static function customFieldValue(SiteApplication $app, int $articleId, string $fieldName): ?string
     {
         if ($articleId <= 0 || $fieldName === '') {
             return null;
         }
 
         try {
-            $db    = Factory::getContainer()->get('DatabaseDriver');
-            $query = $db->getQuery(true)
+            $db     = Factory::getContainer()->get('DatabaseDriver');
+            $levels = $app->getIdentity()->getAuthorisedViewLevels();
+            $query  = $db->getQuery(true)
                 ->select($db->quoteName('fv.value'))
                 ->from($db->quoteName('#__fields', 'f'))
                 ->join(
                     'INNER',
                     $db->quoteName('#__fields_values', 'fv') . ' ON ' . $db->quoteName('fv.field_id') . ' = ' . $db->quoteName('f.id')
                 )
+                ->join(
+                    'LEFT',
+                    $db->quoteName('#__fields_groups', 'g') . ' ON ' . $db->quoteName('g.id') . ' = ' . $db->quoteName('f.group_id')
+                )
                 ->where($db->quoteName('f.context') . ' = ' . $db->quote('com_content.article'))
                 ->where($db->quoteName('f.name') . ' = :name')
                 ->where($db->quoteName('fv.item_id') . ' = :id')
+                ->where($db->quoteName('f.state') . ' = 1')
+                ->whereIn($db->quoteName('f.access'), $levels)
+                // A field in a group is only shown if the group is published and visible too.
+                ->where(
+                    '(' . $db->quoteName('f.group_id') . ' = 0 OR (' . $db->quoteName('g.state') . ' = 1 AND '
+                    . $db->quoteName('g.access') . ' IN (' . implode(',', array_map('intval', $levels)) . ')))'
+                )
                 ->bind(':name', $fieldName)
                 ->bind(':id', $articleId)
                 ->setLimit(1);

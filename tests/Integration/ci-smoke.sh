@@ -51,6 +51,8 @@ require_match "$article" '<meta property="og:type" content="article"' 'Single ar
 require_match "$article" '<meta property="og:title" content="FX Fulltext Image"' 'Article title is missing or wrong.'
 require_match "$article" '<meta property="og:image" content="http://dinkytags-ci\.localhost/images/fx-full\.jpg"' 'Article fulltext image was not selected.'
 require_match "$article" '<meta property="article:tag" content="Test Tag"' 'Article tag metadata is missing.'
+require_match "$article" '<meta property="article:tag" content="Second Tag"' 'Second article tag is missing.'
+require_count "$article" '<meta property="article:tag"' 2 'A guest must see the published, public tags only.'
 require_match "$article" '<meta name="twitter:card" content="summary_large_image"' 'Twitter card metadata is missing or wrong.'
 require_count "$article" '<meta property="og:image" content="[^"]+"' 1 'Article must emit exactly one og:image.'
 
@@ -67,6 +69,19 @@ category="$(fetch '/index.php?option=com_content&view=category&layout=blog&id=2'
 require_match "$category" '<meta property="og:type" content="website"' 'Category page has no website og:type.'
 require_match "$category" '<meta property="og:title" content="Uncategorised"' 'Category title is missing or wrong.'
 require_count "$category" '<meta property="og:image" content="[^"]+"' 1 'Category page must emit exactly one og:image.'
+
+echo "Checking a locked article leaks nothing to guests..."
+locked="$(curl --silent --show-error -H "$HOST_HEADER" --write-out '\nHTTP %{http_code}' \
+    "$BASE_URL/index.php?option=com_content&view=article&id=7")"
+require_match "$locked" '^HTTP 403$' 'Locked article did not answer with 403.'
+if grep -Eq '<meta (property="(og|article):|name="twitter:)' <<< "$locked"; then
+    echo '::error::The 403 page of a locked article contains Open Graph, article or Twitter tags.' >&2
+    exit 1
+fi
+if grep -Eq 'FX Locked Article|Gesperrter Einleitungstext|Geheimer Haupttext|fx-inline\.jpg' <<< "$locked"; then
+    echo '::error::The 403 page of a locked article names its title, text or image.' >&2
+    exit 1
+fi
 
 echo "Checking component template output is skipped..."
 component="$(fetch '/index.php?option=com_content&view=article&id=1&tmpl=component')"

@@ -33,6 +33,9 @@ final class TextTest extends TestCase
             // ...but only the tags: two <p>s with nothing between them run together.
             // Editor output always has whitespace between blocks, so this stays theoretical.
             'adjacent blocks run together' => ['<p>one</p><p>two</p>', 'onetwo'],
+            'br separates words'           => ['<p>Erste Zeile<br>Zweite Zeile</p>', 'Erste Zeile Zweite Zeile'],
+            'self-closing br'              => ['one<br/>two<br />three', 'one two three'],
+            'br with attributes'           => ['one<BR class="x">two<br data-a=">" >three', 'one two three'],
             'blocks with a newline'        => ["<p>one</p>\n<p>two</p>", 'one two'],
 
             // ...but not the text inside <script>/<style>, so those blocks go first.
@@ -79,6 +82,9 @@ final class TextTest extends TestCase
 
             // Cut lands on the last space inside the limit, not mid-word.
             'cut on a word boundary'         => ['the quick brown fox jumps', 12, "the quick\u{2026}"],
+            'limit right behind a word'      => ['the quick brown fox', 9, "the quick\u{2026}"],
+            'limit right behind a comma'     => ['alpha beta, gamma', 11, "alpha beta\u{2026}"],
+            'limit inside the first word'    => ['extraordinary', 5, "extra\u{2026}"],
             // Trailing punctuation is dropped so we never produce "word,…".
             'trailing comma is dropped'      => ['alpha beta, gamma delta', 12, "alpha beta\u{2026}"],
 

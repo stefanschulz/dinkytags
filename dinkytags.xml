@@ -20,11 +20,11 @@
     </files>
 
     <config>
-        <fields name="params">
+        <fields name="params" addfieldprefix="TheLoom\Plugin\System\DinkyTags\Field">
             <fieldset name="basic">
 
                 <field name="enabled_views"
-                       type="checkboxes"
+                       type="views"
                        label="PLG_SYSTEM_DINKYTAGS_PARAM_ENABLED_VIEWS_LABEL"
                        description="PLG_SYSTEM_DINKYTAGS_PARAM_ENABLED_VIEWS_DESC"
                        default="article,category,featured,home,other">

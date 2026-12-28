@@ -38,23 +38,33 @@ The zip and a matching `update.xml` land in `.releases/`.
 | Home | `website` | site name | site meta description | `home_image` → `default_image` |
 | Any other HTML page | `website` | page title (site-name affix stripped) | document meta description | `default_image` |
 
+If the front page is a single article, it is treated as that article: its title,
+description and image apply, `og:type` is `article`, and `home_image` is not used.
+
 For articles it also emits `article:published_time`, `article:modified_time`,
 `article:section`, one `article:tag` per tag, and `article:author` (toggle with
-`emit_article_meta`). `og:url` reuses the page's existing `rel=canonical` when present.
+`emit_article_meta`). `article:author` is left out where the article page hides the
+author. `og:url` reuses the page's existing `rel=canonical` when present.
 
 It stays silent on: non-HTML output, `tmpl=component` / `print=1`, the offline page, the
-error page, admin / CLI / API, and — while **Skip certain components** is on (the default) —
-any component in `excluded_components` (default `com_icagenda`, which emits its own Open
-Graph for event pages).
+error page, any page answered with an error status (such as the "not authorised" page of a
+locked article), admin / CLI / API, and — while **Skip certain components** is on (the
+default) — any component in `excluded_components` (default `com_icagenda`, which emits its
+own Open Graph for event pages).
+
+With Joomla's "Show Unauthorised Links" on, a visitor without access sees the intro of a
+locked article; the tags then describe that teaser and never take an image from the body.
 
 ## Parameters
 
 **Tags**
 
-- **Handle these views** (`enabled_views`) — tick the contexts that should get tags.
+- **Handle these views** (`enabled_views`) — tick the contexts that should get tags; with
+  none ticked, no page gets any.
 - **Default image** (`default_image`) — site-wide fallback share image, ideally
   1200×630. Empty ⇒ no `og:image` rather than a placeholder.
-- **Home page image** (`home_image`) — overrides the default on the home page only.
+- **Home page image** (`home_image`) — overrides the default on the home page only; not
+  used when the front page is a single article.
 - **Article description from** (`description_source`) — `metadesc-first` (default) or
   `introtext-first`.
 - **Description length** (`description_length`) — character cap, word-boundary cut,
@@ -73,13 +83,16 @@ Graph for event pages).
 **Advanced**
 
 - **When a tag already exists** (`override_mode`) — `only-if-missing` (default) leaves a
-  pre-existing `og:title` / `og:description` / `og:image` / `og:site_name` / `og:locale`
-  untouched (whether another extension set it via the document API or as a raw `<meta>`
-  tag); `always` overwrites.
+  pre-existing `og:type` / `og:title` / `og:description` / `og:url` / `og:image` /
+  `og:site_name` / `og:locale` untouched (with a kept `og:type` other than `article`, no
+  `article:*` tags are added) (whether another extension set it via the document API or as a raw `<meta>`
+  tag); `always` replaces it: the other extension's tag for the same key is removed (with
+  `og:image` also its `og:image:*` details), everything else it added stays.
 - **Last-resort logo image** (`fallback_to_logo`) — off by default; when on, uses the
   template logo as `og:image` if a page has no image and no default.
 - **Strip query parameters** (`strip_query_params_enable`) — on by default; removes the
   keys in **Parameters to strip** (`strip_query_params`) from `og:url` (tracking params).
+  List exact names; wildcards such as `utm_*` are not supported.
   Order and encoding of the rest are preserved; the path is untouched. Turn the switch off
   to leave `og:url` untouched — emptying the list alone falls back to the default.
 - **Skip certain components** (`exclude_components_enable`) — on by default; on pages of the
